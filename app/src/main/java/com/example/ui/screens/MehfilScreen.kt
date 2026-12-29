@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,12 +51,15 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -109,17 +113,25 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ShayariCategory
 import com.example.data.model.ShayariEntity
+import com.example.data.model.ShayariTagMatcher
 import com.example.data.model.shayariCommentKey
 import com.example.ui.components.AmbientWaveBars
 import com.example.ui.components.CategoryChipStrip
+import com.example.ui.components.DynamicFeedModeBar
+import com.example.ui.components.DynamicSpotlightShelf
+import com.example.ui.components.DynamicTrendingTagsStrip
 import com.example.ui.components.FeedCardStyleMode
+import com.example.ui.components.FeedSortMode
 import com.example.ui.components.FloatingScrollButtons
+import com.example.ui.components.InFeedDynamicDiscoveryBlock
 import com.example.ui.components.InlineCategoryPickerCard
 import com.example.ui.components.OptimizedDrawableImage
+import com.example.ui.components.ReaderDiscoveryEngine
 import com.example.ui.components.ShayariCardItem
 import com.example.ui.theme.LocalShayariReadingStyle
 import com.example.ui.viewmodel.ShayariUiState
 import com.example.ui.viewmodel.ShayariViewModel
+import kotlin.random.Random
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -151,6 +163,8 @@ fun MehfilScreen(
     onOpenAdminDashboard: (() -> Unit)? = null,
     isReadingMusicPlaying: Boolean = false,
     onOpenReadingMusic: () -> Unit = {},
+    onSelectFeedMode: (FeedSortMode) -> Unit = {},
+    onReshuffleFeed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -416,6 +430,115 @@ fun MehfilScreen(
                         modifier = Modifier.padding(horizontal = 14.dp)
                     )
                 }
+            }
+
+            // 4. Active Collection Count Bar (kept above the fold right beneath hero/banner)
+            item(key = "feed_count_bar") {
+                val activeCategoryTitle = activeSelectedCategory?.titleHi
+                    ?: stringResource(R.string.all_categories)
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            uiState.searchQuery.isNotBlank() ->
+                                "“${uiState.searchQuery.trim()}” • ${uiState.filteredShayari.size} शायरियाँ मिलीं"
+                            showCounts ->
+                                "$activeCategoryTitle • ${uiState.filteredShayari.size} शायरी"
+                            else ->
+                                activeCategoryTitle
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (uiState.selectedCategoryId != null || uiState.searchQuery.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.reset_category_filter),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    searchInputText = ""
+                                    lastDispatchedSearchText = ""
+                                    onCategorySelected(null)
+                                    onSearchQueryChanged("")
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .testTag("reset_filters_button")
+                        )
+                    }
+                }
+            }
+
+            // 4.2 Dynamic Feed Mode Bar (Mix / Trending / New / Popular + Reshuffle)
+            item(key = "dynamic_feed_mode_bar") {
+                DynamicFeedModeBar(
+                    selectedMode = uiState.selectedFeedMode,
+                    shuffleTick = uiState.feedShuffleTick,
+                    onSelectMode = { mode ->
+                        onSelectFeedMode(mode)
+                        refreshScope.launch {
+                            if (listState.firstVisibleItemIndex > 3) {
+                                listState.animateScrollToItem(2)
+                            }
+                        }
+                    },
+                    onReshuffle = {
+                        onReshuffleFeed()
+                    }
+                )
+            }
+
+            if (activeSelectedCategory == null && uiState.searchQuery.isBlank() && popularPool.isNotEmpty()) {
+                // Dynamic Trending Tags Strip (rotates gently with refreshSeed)
+                item(key = "trending_tags_strip") {
+                    val dynamicHomeTags = remember(uiState.refreshSeed) {
+                        ShayariTagMatcher.POPULAR_POST_TAGS
+                            .shuffled(Random(uiState.refreshSeed xor 0x4B4B4BL))
+                            .take(12)
+                    }
+                    DynamicTrendingTagsStrip(
+                        tags = dynamicHomeTags,
+                        activeTag = uiState.searchQuery.trim().takeIf { it.isNotEmpty() },
+                        onTagClick = { tag ->
+                            searchInputText = tag
+                            lastDispatchedSearchText = tag
+                            onSearchQueryChanged(tag)
+                        }
+                    )
+                }
+
+                // Dynamic Auto-Rotating Spotlight Shelf (Trending / New / Popular)
+                item(key = "dynamic_spotlight_shelf") {
+                    DynamicSpotlightShelf(
+                        trendingPool = uiState.trendingShayari,
+                        newPool = uiState.newShayari,
+                        popularPool = popularPool,
+                        refreshSeed = uiState.refreshSeed,
+                        onOpenShayari = onOpenReader,
+                        onTagClick = { tag ->
+                            searchInputText = tag
+                            lastDispatchedSearchText = tag
+                            onSearchQueryChanged(tag)
+                        },
+                        onCategoryClick = { catId -> onCategorySelected(catId) },
+                        excludeIds = if (popularPool.size > 3) {
+                            setOfNotNull(uiState.featuredShayari?.id)
+                        } else {
+                            emptySet()
+                        },
+                        modifier = Modifier.padding(horizontal = 14.dp)
+                    )
+                }
 
                 item(key = "kavi_manch_invite") {
                     Column(
@@ -487,53 +610,6 @@ fun MehfilScreen(
                                 }
                             }
                         }
-                    }
-                }
-            }
-
-            // 4. Active Collection Count Bar
-            item(key = "feed_count_bar") {
-                val activeCategoryTitle = activeSelectedCategory?.titleHi
-                    ?: stringResource(R.string.all_categories)
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when {
-                            uiState.searchQuery.isNotBlank() ->
-                                "“${uiState.searchQuery.trim()}” • ${uiState.filteredShayari.size} शायरियाँ मिलीं"
-                            showCounts ->
-                                "$activeCategoryTitle • ${uiState.filteredShayari.size} शायरी"
-                            else ->
-                                activeCategoryTitle
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (uiState.selectedCategoryId != null || uiState.searchQuery.isNotBlank()) {
-                        Text(
-                            text = stringResource(R.string.reset_category_filter),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable {
-                                    searchInputText = ""
-                                    lastDispatchedSearchText = ""
-                                    onCategorySelected(null)
-                                    onSearchQueryChanged("")
-                                }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .testTag("reset_filters_button")
-                        )
                     }
                 }
             }
@@ -652,24 +728,107 @@ fun MehfilScreen(
                     }
                 }
             } else {
-                items(
+                itemsIndexed(
                     items = uiState.filteredShayari,
-                    key = { it.id },
-                    contentType = {
-                        if (ShayariCategory.fromId(it.categoryId).isJokeCategory) "joke_card" else "shayari_card"
+                    key = { _, item -> item.id },
+                    contentType = { _, item ->
+                        if (ShayariCategory.fromId(item.categoryId).isJokeCategory) "joke_card" else "shayari_card"
                     }
-                ) { shayari ->
-                    ShayariCardItem(
-                        shayari = shayari,
-                        commentCount = commentCounts[shayariCommentKey(shayari.id)] ?: 0,
-                        cardStyleMode = selectedCardStyleMode,
-                        isOnlinePost = shayari.id >= ShayariViewModel.ONLINE_COMMUNITY_ID_BASE,
-                        onOpenReader = { onOpenReader(shayari, uiState.filteredShayari) },
-                        onToggleFavorite = { onToggleFavorite(shayari) },
-                        onComment = { onComment(shayari) },
-                        onShare = { onShare(shayari) },
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
+                ) { index, shayari ->
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        ShayariCardItem(
+                            shayari = shayari,
+                            commentCount = commentCounts[shayariCommentKey(shayari.id)] ?: 0,
+                            cardStyleMode = selectedCardStyleMode,
+                            isOnlinePost = shayari.id >= ShayariViewModel.ONLINE_COMMUNITY_ID_BASE,
+                            onOpenReader = { onOpenReader(shayari, uiState.filteredShayari) },
+                            onToggleFavorite = { onToggleFavorite(shayari) },
+                            onComment = { onComment(shayari) },
+                            onShare = { onShare(shayari) },
+                            modifier = Modifier.padding(horizontal = 20.dp)
+                        )
+
+                        // Inject dynamic discovery carousels every 6 cards (up to 6 blocks) while browsing
+                        val shouldShowInFeedBlock = uiState.searchQuery.isBlank() &&
+                            uiState.filteredShayari.size >= 8 &&
+                            (index + 1) % 6 == 0 &&
+                            (index + 1) / 6 <= 6
+                        if (shouldShowInFeedBlock) {
+                            val blockIdx = (index + 1) / 6
+                            val blockKind = blockIdx % 4
+                            val blockSeed = uiState.refreshSeed + blockIdx * 101L
+                            val blockItems = remember(
+                                blockIdx,
+                                blockSeed,
+                                shayari.id,
+                                uiState.trendingShayari.size,
+                                uiState.popularShayari.size,
+                                uiState.newShayari.size
+                            ) {
+                                when (blockKind) {
+                                    0 -> uiState.popularShayari.ifEmpty { uiState.filteredShayari }
+                                        .filter { it.id != shayari.id }
+                                        .shuffled(Random(blockSeed))
+                                        .take(8)
+                                    1 -> uiState.trendingShayari.ifEmpty { uiState.popularShayari }
+                                        .filter { it.id != shayari.id }
+                                        .shuffled(Random(blockSeed))
+                                        .take(8)
+                                    2 -> uiState.newShayari.ifEmpty { uiState.filteredShayari }
+                                        .filter { it.id != shayari.id }
+                                        .shuffled(Random(blockSeed))
+                                        .take(8)
+                                    else -> ReaderDiscoveryEngine.findRelated(
+                                        current = shayari,
+                                        catalog = uiState.allShayari.ifEmpty { uiState.filteredShayari },
+                                        filterCategoryId = null,
+                                        filterTag = null,
+                                        shuffleSeed = blockSeed,
+                                        limit = 8
+                                    )
+                                }
+                            }
+                            val blockTitle = when (blockKind) {
+                                0 -> "लोकप्रिय व पसंदीदा शायरियाँ"
+                                1 -> "अभी ट्रेंड में चल रहीं शायरियाँ"
+                                2 -> "ताज़ा व नई शायरियाँ"
+                                else -> "इस मूड से जुड़ी और शायरियाँ"
+                            }
+                            val blockIcon = when (blockKind) {
+                                0 -> Icons.Rounded.Star
+                                1 -> Icons.Rounded.LocalFireDepartment
+                                2 -> Icons.Rounded.NewReleases
+                                else -> Icons.Rounded.AutoAwesome
+                            }
+                            val blockCategories = remember(shayari.categoryId, blockSeed) {
+                                ReaderDiscoveryEngine.relatedCategoriesFor(shayari.categoryId)
+                            }
+                            val blockTags = remember(shayari.categoryId, blockSeed) {
+                                ShayariTagMatcher.suggestedTagsForCategory(shayari.categoryId)
+                                    .shuffled(Random(blockSeed))
+                                    .take(6)
+                            }
+                            InFeedDynamicDiscoveryBlock(
+                                blockIndex = blockIdx,
+                                titleHi = blockTitle,
+                                icon = blockIcon,
+                                items = blockItems,
+                                suggestedCategories = blockCategories,
+                                suggestedTags = blockTags,
+                                onOpenShayari = onOpenReader,
+                                onCategoryClick = { cat -> onCategorySelected(cat.id) },
+                                onTagClick = { tag ->
+                                    searchInputText = tag
+                                    lastDispatchedSearchText = tag
+                                    onSearchQueryChanged(tag)
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

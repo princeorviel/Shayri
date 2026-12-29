@@ -1398,7 +1398,9 @@ private fun ShayariAppRoot(
                                     }
                                 },
                                 isReadingMusicPlaying = shouldPlayReadingMusic,
-                                onOpenReadingMusic = { showReadingMusicSheet = true }
+                                onOpenReadingMusic = { showReadingMusicSheet = true },
+                                onSelectFeedMode = viewModel::setFeedMode,
+                                onReshuffleFeed = viewModel::reshuffleFeed
                             )
                         }
 
@@ -1620,14 +1622,26 @@ private fun ShayariAppRoot(
                                 shayariList = list,
                                 onBack = { navController.popBackStack() },
                                 onOpenReader = { shayari ->
-                                    navigateToReader(shayari.id, "category_${category.id}")
+                                    val scopeKey = if (shayari.categoryId == category.id) {
+                                        "category_${category.id}"
+                                    } else {
+                                        "all"
+                                    }
+                                    navigateToReader(shayari.id, scopeKey)
                                 },
                                 onToggleFavorite = ::handleToggleFavorite,
                                 onComment = ::openCommentsForShayari,
                                 onShare = ::handleShareShayari,
                                 commentCounts = commentCounts,
                                 isOwner = isOwner,
-                                showCounts = isOwner
+                                showCounts = isOwner,
+                                allShayari = uiState.allShayari,
+                                popularShayari = uiState.popularShayari,
+                                onOpenCategory = { targetCat ->
+                                    navController.navigate("category_detail/${targetCat.id}") {
+                                        launchSingleTop = true
+                                    }
+                                }
                             )
                         }
 
@@ -2629,6 +2643,13 @@ private fun ShayariAppRoot(
                                 onOpenAmbientMusicConfig = { showReadingMusicSheet = true },
                                 onCurrentCategoryChanged = { catId ->
                                     activeReaderCategoryId = catId
+                                },
+                                allShayari = uiState.allShayari,
+                                popularShayari = uiState.popularShayari,
+                                onOpenCategory = { category ->
+                                    navController.navigate("category_detail/${category.id}") {
+                                        launchSingleTop = true
+                                    }
                                 }
                             )
                         }

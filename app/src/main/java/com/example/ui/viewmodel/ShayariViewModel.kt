@@ -16,8 +16,8 @@ import com.example.data.model.ShayariEntity
 import com.example.data.model.ShayariFontStyle
 import com.example.data.model.ShayariTagMatcher
 import com.example.data.model.ThemeModeOption
+import com.example.ui.components.FeedSortMode
 import com.example.util.HinglishTransliterator
-import java.util.Calendar
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -42,6 +42,11 @@ data class ShayariUiState(
     val favoriteShayari: List<ShayariEntity> = emptyList(),
     val featuredShayari: ShayariEntity? = null,
     val popularShayari: List<ShayariEntity> = emptyList(),
+    val trendingShayari: List<ShayariEntity> = emptyList(),
+    val newShayari: List<ShayariEntity> = emptyList(),
+    val selectedFeedMode: FeedSortMode = FeedSortMode.ALL,
+    val refreshSeed: Long = 0L,
+    val feedShuffleTick: Int = 0,
     val categoryCounts: Map<String, Int> = emptyMap(),
     val selectedCategoryId: String? = null,
     val searchQuery: String = "",
@@ -56,7 +61,10 @@ class ShayariViewModel(
 
     private val searchQueryFlow = MutableStateFlow("")
     private val selectedCategoryFlow = MutableStateFlow<String?>(null)
-    private val refreshSeedFlow = MutableStateFlow(0L)
+    private val feedModeFlow = MutableStateFlow(FeedSortMode.ALL)
+    private val initialLaunchSeed = System.currentTimeMillis()
+    private val refreshSeedFlow = MutableStateFlow(initialLaunchSeed)
+    private val shuffleTickFlow = MutableStateFlow(0)
     private val onlineCommunityPostsFlow = MutableStateFlow<List<ShayariEntity>>(emptyList())
 
     // Instant (<1ms) in-memory starter catalog for immediate Frame-1 rendering with zero blank screen
@@ -67,7 +75,12 @@ class ShayariViewModel(
             this[item.categoryId] = (this[item.categoryId] ?: 0) + 1
         }
     }
-    private val initialQuickPopular: List<ShayariEntity> = quickStartCatalog.take(40)
+    private val initialQuickPopular: List<ShayariEntity> =
+        quickStartCatalog.shuffled(Random(initialLaunchSeed)).take(40)
+    private val initialQuickTrending: List<ShayariEntity> =
+        quickStartCatalog.shuffled(Random(initialLaunchSeed xor 0x3A3A3AL)).take(40)
+    private val initialQuickNew: List<ShayariEntity> =
+        quickStartCatalog.sortedByDescending { it.id }.take(40)
 
     init {
         if (autoSeed) {
@@ -163,13 +176,24 @@ class ShayariViewModel(
         val allShayari: List<ShayariEntity> = emptyList(),
         val categoryCounts: Map<String, Int> = emptyMap(),
         val popularShayari: List<ShayariEntity> = emptyList(),
-        val featuredShayari: ShayariEntity? = null
+        val trendingShayari: List<ShayariEntity> = emptyList(),
+        val newShayari: List<ShayariEntity> = emptyList(),
+        val featuredShayari: ShayariEntity? = null,
+        val refreshSeed: Long = 0L
     )
 
     private data class FilterResult(
         val filtered: List<ShayariEntity> = emptyList(),
         val selectedCategoryId: String? = null,
-        val searchQuery: String = ""
+        val searchQuery: String = "",
+        val feedMode: FeedSortMode = FeedSortMode.ALL
+    )
+
+    private data class FilterInputs(
+        val query: String,
+        val selectedCategoryId: String?,
+        val refreshSeed: Long,
+        val feedMode: FeedSortMode
     )
 
     private val catalogDerivedFlow: StateFlow<CatalogDerivedState> = combine(
@@ -179,6 +203,7 @@ class ShayariViewModel(
         val counts = HashMap<String, Int>(ShayariCategory.entries.size * 2)
         val featuredPool = ArrayList<ShayariEntity>(64)
         val renownedPoetPool = ArrayList<ShayariEntity>(256)
+        val communityAndUserPool = ArrayList<ShayariEntity>(64)
 
         for (item in all) {
             if (ShayariTagMatcher.hasMultiTagMetadata(item)) {
@@ -188,6 +213,9 @@ class ShayariViewModel(
                 }
             } else {
                 counts[item.categoryId] = (counts[item.categoryId] ?: 0) + 1
+            }
+            if (item.id >= ONLINE_COMMUNITY_ID_BASE || item.id >= ShayariRepository.USER_POST_ID_BASE) {
+                communityAndUserPool.add(item)
             }
             if (item.isFeatured) {
                 featuredPool.add(item)
@@ -205,20 +233,43 @@ class ShayariViewModel(
             }
             else -> all
         }
-        val dayOfYear = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
-        val rotationSeed = if (refreshSeed > 0L) refreshSeed else dayOfYear.toLong()
         val popularList = if (combinedPopular.size > 1) {
-            combinedPopular.shuffled(Random(rotationSeed)).take(60)
+            combinedPopular.shuffled(Random(refreshSeed)).take(60)
         } else {
             combinedPopular
         }
+
+        // Trending blends featured + community + fresh category-diverse shayaris shuffled per launch/refresh
+        val trendingSeed = refreshSeed xor 0x5F3759DFL
+        val trendingBase = ArrayList<ShayariEntity>(96).apply {
+            addAll(featuredPool.shuffled(Random(trendingSeed)).take(30))
+            addAll(communityAndUserPool.take(20))
+            if (all.size > 40) {
+                val step = (all.size / 40).coerceAtLeast(1)
+                var idx = ((refreshSeed and 0x7FFFFFFFL) % step).toInt()
+                while (idx < all.size && size < 80) {
+                    add(all[idx])
+                    idx += step
+                }
+            }
+        }
+        val trendingList = trendingBase.distinctBy { it.id }.shuffled(Random(trendingSeed xor 19L)).take(50)
+
+        // New shows online community & user posts first, then fresh high-id catalog entries shuffled slightly
+        val catalogFresh = all.filter {
+            it.id < ONLINE_COMMUNITY_ID_BASE && it.id < ShayariRepository.USER_POST_ID_BASE
+        }.sortedByDescending { it.id }.take(120).shuffled(Random(refreshSeed xor 0x123456L)).take(45)
+        val newList = (communityAndUserPool + catalogFresh).distinctBy { it.id }.take(55)
 
         CatalogDerivedState(
             isLoaded = all.isNotEmpty(),
             allShayari = all,
             categoryCounts = counts,
             popularShayari = popularList,
-            featuredShayari = popularList.firstOrNull()
+            trendingShayari = trendingList.ifEmpty { popularList },
+            newShayari = newList.ifEmpty { popularList },
+            featuredShayari = popularList.firstOrNull(),
+            refreshSeed = refreshSeed
         )
     }
         .flowOn(Dispatchers.Default)
@@ -230,16 +281,20 @@ class ShayariViewModel(
                 allShayari = quickStartCatalog,
                 categoryCounts = initialQuickCounts,
                 popularShayari = initialQuickPopular,
-                featuredShayari = initialQuickPopular.firstOrNull()
+                trendingShayari = initialQuickTrending,
+                newShayari = initialQuickNew,
+                featuredShayari = initialQuickPopular.firstOrNull(),
+                refreshSeed = initialLaunchSeed
             )
         )
 
     private val filterInputsFlow = combine(
         searchQueryFlow,
         selectedCategoryFlow,
-        refreshSeedFlow
-    ) { query, selectedCat, refreshSeed ->
-        Triple(query, selectedCat, refreshSeed)
+        refreshSeedFlow,
+        feedModeFlow
+    ) { query, selectedCat, refreshSeed, feedMode ->
+        FilterInputs(query, selectedCat, refreshSeed, feedMode)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -250,7 +305,7 @@ class ShayariViewModel(
         allItems to inputs
     }
         .mapLatest { (allItems, inputs) ->
-            val (query, selectedCat, refreshSeed) = inputs
+            val (query, selectedCat, refreshSeed, feedMode) = inputs
             val trimmed = query.trim()
             val baseFiltered = when {
                 // Fast-path: Home screen & category filter NEVER wait for heavy search normalization!
@@ -306,22 +361,67 @@ class ShayariViewModel(
                     }
                 }
             }
-            val filtered = if (refreshSeed > 0L && trimmed.isEmpty()) {
-                baseFiltered.shuffled(Random(refreshSeed))
+            val filtered = if (trimmed.isEmpty()) {
+                when (feedMode) {
+                    FeedSortMode.ALL -> {
+                        val onlineAndUser = baseFiltered.filter {
+                            it.id >= ONLINE_COMMUNITY_ID_BASE || it.id >= ShayariRepository.USER_POST_ID_BASE
+                        }
+                        val rest = if (onlineAndUser.isEmpty()) {
+                            baseFiltered
+                        } else {
+                            baseFiltered.filter {
+                                it.id < ONLINE_COMMUNITY_ID_BASE && it.id < ShayariRepository.USER_POST_ID_BASE
+                            }
+                        }
+                        onlineAndUser + rest.shuffled(Random(refreshSeed))
+                    }
+                    FeedSortMode.TRENDING -> {
+                        val hot = baseFiltered.filter {
+                            it.isFeatured || it.poet in POPULAR_POETS ||
+                                it.id >= ONLINE_COMMUNITY_ID_BASE || it.id >= ShayariRepository.USER_POST_ID_BASE
+                        }
+                        val pool = if (hot.size >= 15) hot else baseFiltered
+                        pool.shuffled(Random(refreshSeed xor 0x3333L))
+                    }
+                    FeedSortMode.NEW -> {
+                        val onlineAndUser = baseFiltered.filter {
+                            it.id >= ONLINE_COMMUNITY_ID_BASE || it.id >= ShayariRepository.USER_POST_ID_BASE
+                        }
+                        val restNewest = baseFiltered.filter {
+                            it.id < ONLINE_COMMUNITY_ID_BASE && it.id < ShayariRepository.USER_POST_ID_BASE
+                        }.sortedByDescending { it.id }
+                        val freshTop = restNewest.take(180).shuffled(Random(refreshSeed xor 0x7777L))
+                        val freshTail = if (restNewest.size > 180) {
+                            restNewest.drop(180).shuffled(Random(refreshSeed xor 0x8888L))
+                        } else {
+                            emptyList()
+                        }
+                        onlineAndUser + freshTop + freshTail
+                    }
+                    FeedSortMode.POPULAR -> {
+                        val popular = baseFiltered.filter { it.isFeatured || it.poet in POPULAR_POETS }
+                        val pool = if (popular.size >= 10) popular else baseFiltered
+                        pool.shuffled(Random(refreshSeed xor 0xAAAAAL))
+                    }
+                }
             } else {
                 baseFiltered
             }
             FilterResult(
                 filtered = filtered,
                 selectedCategoryId = selectedCat,
-                searchQuery = query
+                searchQuery = query,
+                feedMode = feedMode
             )
         }
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
-            initialValue = FilterResult(filtered = quickStartCatalog)
+            initialValue = FilterResult(
+                filtered = quickStartCatalog.shuffled(Random(initialLaunchSeed))
+            )
         )
 
     private val favoritesFlow: StateFlow<List<ShayariEntity>> = repository.favoriteShayari.stateIn(
@@ -341,8 +441,8 @@ class ShayariViewModel(
         filteredFlow,
         favoritesFlow,
         preferencesFlow,
-        searchQueryFlow
-    ) { catalog, filterResult, favorites, prefs, liveSearchQuery ->
+        combine(searchQueryFlow, shuffleTickFlow) { q, tick -> q to tick }
+    ) { catalog, filterResult, favorites, prefs, (liveSearchQuery, shuffleTick) ->
         ShayariUiState(
             isLoading = !catalog.isLoaded,
             allShayari = catalog.allShayari,
@@ -350,6 +450,11 @@ class ShayariViewModel(
             favoriteShayari = favorites,
             featuredShayari = catalog.featuredShayari,
             popularShayari = catalog.popularShayari,
+            trendingShayari = catalog.trendingShayari,
+            newShayari = catalog.newShayari,
+            selectedFeedMode = filterResult.feedMode,
+            refreshSeed = catalog.refreshSeed,
+            feedShuffleTick = shuffleTick,
             categoryCounts = catalog.categoryCounts,
             selectedCategoryId = filterResult.selectedCategoryId,
             searchQuery = liveSearchQuery,
@@ -361,9 +466,12 @@ class ShayariViewModel(
         initialValue = ShayariUiState(
             isLoading = false,
             allShayari = quickStartCatalog,
-            filteredShayari = quickStartCatalog,
+            filteredShayari = quickStartCatalog.shuffled(Random(initialLaunchSeed)),
             featuredShayari = initialQuickPopular.firstOrNull(),
             popularShayari = initialQuickPopular,
+            trendingShayari = initialQuickTrending,
+            newShayari = initialQuickNew,
+            refreshSeed = initialLaunchSeed,
             categoryCounts = initialQuickCounts,
             preferences = initialPreferences
         )
@@ -373,9 +481,21 @@ class ShayariViewModel(
         searchQueryFlow.value = ""
         selectedCategoryFlow.value = null
         refreshSeedFlow.value = System.currentTimeMillis()
+        shuffleTickFlow.value += 1
         viewModelScope.launch {
             repository.ensureSeeded()
         }
+    }
+
+    fun reshuffleFeed() {
+        refreshSeedFlow.value = System.currentTimeMillis()
+        shuffleTickFlow.value += 1
+    }
+
+    fun setFeedMode(mode: FeedSortMode) {
+        feedModeFlow.value = mode
+        refreshSeedFlow.value = System.currentTimeMillis()
+        shuffleTickFlow.value += 1
     }
 
     fun onSearchQueryChanged(query: String) {
@@ -387,6 +507,7 @@ class ShayariViewModel(
 
     fun onCategorySelected(categoryId: String?) {
         selectedCategoryFlow.value = categoryId
+        refreshSeedFlow.value = System.currentTimeMillis()
     }
 
     fun toggleFavorite(shayari: ShayariEntity) {

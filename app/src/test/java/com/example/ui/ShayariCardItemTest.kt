@@ -821,13 +821,21 @@ class ShayariCardItemTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("— मिर्ज़ा ग़ालिब").assertIsDisplayed()
+        composeRule.onNode(
+            androidx.compose.ui.test.hasText("— मिर्ज़ा ग़ालिब") and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("featured_hero_card")),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
 
         // Advance past the 5s auto-rotation interval
         composeRule.mainClock.advanceTimeBy(5600L)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("— अल्लामा इक़बाल").assertIsDisplayed()
+        composeRule.onNode(
+            androidx.compose.ui.test.hasText("— अल्लामा इक़बाल") and
+                androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("featured_hero_card")),
+            useUnmergedTree = true
+        ).assertIsDisplayed()
         composeRule.onNodeWithTag("featured_hero_card").performClick()
         assertEquals(88, openedId)
     }

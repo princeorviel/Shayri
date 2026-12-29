@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,8 +42,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -50,7 +53,11 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -67,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,8 +87,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -98,10 +108,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import coil.compose.AsyncImage
 import com.example.R
 import com.example.ai.ShayariAssistMode
+import com.example.audio.ReelBgmTrack
+import com.example.audio.ShayariBgmPlayer
 import com.example.data.model.ShayariCategory
 import com.example.data.model.ShayariTagMatcher
+import com.example.ui.components.OptimizedDrawableImage
 import com.example.ui.components.ShayariAiAssistPanel
 import com.example.ui.theme.LocalShayariReadingStyle
 import com.example.ui.viewmodel.PersonalShayariEvent
@@ -217,6 +231,57 @@ fun ShayariWriteStudioScreen(
         )
     }
     var isSharingImage by remember { mutableStateOf(false) }
+
+    // Live ambient background music player while writing or designing Shayari
+    val studioBgmPlayer = remember(context) { ShayariBgmPlayer(context) }
+    var selectedStudioMusic by remember { mutableStateOf(ReelBgmTrack.OFF) }
+    var isStudioMusicPlaying by remember { mutableStateOf(false) }
+    var showWriteMusicDrawer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedStudioMusic, isStudioMusicPlaying) {
+        studioBgmPlayer.setTrack(selectedStudioMusic)
+        studioBgmPlayer.setPlaying(isStudioMusicPlaying && selectedStudioMusic != ReelBgmTrack.OFF)
+    }
+
+    DisposableEffect(studioBgmPlayer) {
+        onDispose {
+            studioBgmPlayer.release()
+        }
+    }
+
+    val selectStudioMusic: (ReelBgmTrack) -> Unit = { track ->
+        if (track == ReelBgmTrack.OFF) {
+            selectedStudioMusic = ReelBgmTrack.OFF
+            isStudioMusicPlaying = false
+        } else if (selectedStudioMusic == track) {
+            isStudioMusicPlaying = !isStudioMusicPlaying
+        } else {
+            selectedStudioMusic = track
+            isStudioMusicPlaying = true
+        }
+    }
+
+    val applyStudioWallpaper: (StudioWallpaper) -> Unit = { wp ->
+        designState = when (wp) {
+            is StudioWallpaper.SolidOrGradient -> designState.copy(
+                wallpaper = wp,
+                scrimDimness = 0f,
+                textColor = wp.defaultTextColor,
+                accentColor = wp.defaultAccentColor
+            )
+            is StudioWallpaper.DrawableArt -> designState.copy(
+                wallpaper = wp,
+                scrimDimness = 0.35f,
+                textColor = Color.White,
+                accentColor = Color(0xFFE6BE78)
+            )
+            is StudioWallpaper.GalleryPhoto -> designState.copy(
+                wallpaper = wp,
+                scrimDimness = 0.35f,
+                textColor = Color.White
+            )
+        }
+    }
 
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -377,6 +442,52 @@ fun ShayariWriteStudioScreen(
                     modifier = Modifier.weight(1f).padding(horizontal = 8.dp)
                 )
 
+                // Compact live background music toggle button in toolbar
+                val musicActive = isStudioMusicPlaying && selectedStudioMusic != ReelBgmTrack.OFF
+                IconButton(
+                    onClick = {
+                        if (currentStep == StudioStep.WRITE) {
+                            showWriteMusicDrawer = !showWriteMusicDrawer
+                        } else {
+                            activeDesignTab = DesignTab.MUSIC
+                        }
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("studio_toolbar_music_button")
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (musicActive) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (musicActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (musicActive) Icons.Rounded.VolumeUp else Icons.Rounded.MusicNote,
+                                contentDescription = "बैकग्राउंड म्यूज़िक",
+                                tint = if (musicActive) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+                }
+
                 if (currentStep == StudioStep.WRITE) {
                     Button(
                         onClick = { currentStep = StudioStep.DESIGN },
@@ -446,6 +557,27 @@ fun ShayariWriteStudioScreen(
                             isOnlineAccount = isOnlineAccount,
                             onRequestGoogleSignIn = onRequestGoogleSignIn,
                             selectedPrimaryCategoryId = effectivePrimaryCategoryId,
+                            selectedWallpaper = designState.wallpaper,
+                            selectedMusicTrack = selectedStudioMusic,
+                            isMusicPlaying = isStudioMusicPlaying,
+                            showMusicDrawer = showWriteMusicDrawer,
+                            onToggleMusicDrawer = { showWriteMusicDrawer = !showWriteMusicDrawer },
+                            onSelectMusicTrack = selectStudioMusic,
+                            onToggleMusicPlayback = {
+                                if (selectedStudioMusic != ReelBgmTrack.OFF) {
+                                    isStudioMusicPlaying = !isStudioMusicPlaying
+                                }
+                            },
+                            onSelectWallpaper = applyStudioWallpaper,
+                            onPickGalleryPhoto = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            onOpenFullPhotoGallery = {
+                                activeDesignTab = DesignTab.WALLPAPER
+                                currentStep = StudioStep.DESIGN
+                            },
                             onSelectPrimaryCategory = { catId ->
                                 val previousCatId = if (hasManualPrimaryCategory) selectedPrimaryCategoryId else null
                                 selectedPrimaryCategoryId = catId
@@ -481,35 +613,23 @@ fun ShayariWriteStudioScreen(
                             tag = uiState.themeTagInput,
                             design = designState,
                             activeTab = activeDesignTab,
+                            selectedMusicTrack = selectedStudioMusic,
+                            isMusicPlaying = isStudioMusicPlaying,
                             canSavePost = canProceed,
                             isSaving = isBusySaving,
                             isSharingImage = isSharingImage,
                             onTabSelected = { activeDesignTab = it },
-                            onSelectWallpaper = { wp ->
-                                designState = when (wp) {
-                                    is StudioWallpaper.SolidOrGradient -> designState.copy(
-                                        wallpaper = wp,
-                                        scrimDimness = 0f,
-                                        textColor = wp.defaultTextColor,
-                                        accentColor = wp.defaultAccentColor
-                                    )
-                                    is StudioWallpaper.DrawableArt -> designState.copy(
-                                        wallpaper = wp,
-                                        scrimDimness = 0.35f,
-                                        textColor = Color.White,
-                                        accentColor = Color(0xFFE6BE78)
-                                    )
-                                    is StudioWallpaper.GalleryPhoto -> designState.copy(
-                                        wallpaper = wp,
-                                        scrimDimness = 0.35f,
-                                        textColor = Color.White
-                                    )
-                                }
-                            },
+                            onSelectWallpaper = applyStudioWallpaper,
                             onPickGalleryPhoto = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
+                            },
+                            onSelectMusicTrack = selectStudioMusic,
+                            onToggleMusicPlayback = {
+                                if (selectedStudioMusic != ReelBgmTrack.OFF) {
+                                    isStudioMusicPlaying = !isStudioMusicPlaying
+                                }
                             },
                             onCycleDimness = {
                                 val nextDim = when {
@@ -584,6 +704,16 @@ private fun StudioWriteStepContent(
     isOnlineAccount: Boolean,
     onRequestGoogleSignIn: (() -> Unit)?,
     selectedPrimaryCategoryId: String,
+    selectedWallpaper: StudioWallpaper,
+    selectedMusicTrack: ReelBgmTrack,
+    isMusicPlaying: Boolean,
+    showMusicDrawer: Boolean,
+    onToggleMusicDrawer: () -> Unit,
+    onSelectMusicTrack: (ReelBgmTrack) -> Unit,
+    onToggleMusicPlayback: () -> Unit,
+    onSelectWallpaper: (StudioWallpaper) -> Unit,
+    onPickGalleryPhoto: () -> Unit,
+    onOpenFullPhotoGallery: () -> Unit,
     onSelectPrimaryCategory: (String) -> Unit,
     onAuthorNameChanged: (String) -> Unit,
     onCoupletChanged: (String) -> Unit,
@@ -713,47 +843,212 @@ private fun StudioWriteStepContent(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Primary Category + Multi-Tags Summary Pill (toggles extra title/raw tag editor)
-            Row(
+            // Primary Category + Multi-Tags + Background Music Quick Pills
+            LazyRow(
                 modifier = Modifier
                     .widthIn(max = 680.dp)
                     .fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (showOptionalDetails) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    },
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable { showOptionalDetails = !showOptionalDetails }
-                        .testTag("studio_toggle_details_chip")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                item(key = "details_chip") {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (showOptionalDetails) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { showOptionalDetails = !showOptionalDetails }
+                            .testTag("studio_toggle_details_chip")
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocalOffer,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = if (selectedTags.isNotEmpty()) {
-                                "${selectedPrimaryCategory.titleHi} • ${selectedTags.size} टैग्स"
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocalOffer,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (selectedTags.isNotEmpty()) {
+                                    "${selectedPrimaryCategory.titleHi} • ${selectedTags.size} टैग्स"
+                                } else {
+                                    "${selectedPrimaryCategory.titleHi} • शीर्षक / टैग्स"
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                item(key = "music_chip") {
+                    val musicPlayingNow = isMusicPlaying && selectedMusicTrack != ReelBgmTrack.OFF
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (showMusicDrawer || musicPlayingNow) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (showMusicDrawer || musicPlayingNow) {
+                                MaterialTheme.colorScheme.primary
                             } else {
-                                "${selectedPrimaryCategory.titleHi} • शीर्षक / टैग्स"
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                                MaterialTheme.colorScheme.outlineVariant
+                            }
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(onClick = onToggleMusicDrawer)
+                            .testTag("studio_write_music_chip")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (musicPlayingNow) Icons.Rounded.VolumeUp else Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = if (musicPlayingNow) {
+                                    "${selectedMusicTrack.emoji} ${selectedMusicTrack.labelHi}"
+                                } else {
+                                    "बैकग्राउंड म्यूज़िक"
+                                },
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (musicPlayingNow) FontWeight.SemiBold else FontWeight.Medium
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Expandable Live Background Music Strip while writing Shayari text
+            AnimatedVisibility(visible = showMusicDrawer) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
+                    modifier = Modifier
+                        .widthIn(max = 680.dp)
+                        .fillMaxWidth()
+                        .padding(top = 10.dp)
+                        .testTag("studio_write_music_drawer")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🎵 लिखते समय बैकग्राउंड म्यूज़िक चुनें",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (selectedMusicTrack != ReelBgmTrack.OFF) {
+                                TextButton(
+                                    onClick = onToggleMusicPlayback,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.testTag("studio_write_music_toggle_play")
+                                ) {
+                                    Text(
+                                        text = if (isMusicPlaying) "रोकें" else "चलाएँ",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                                    )
+                                }
+                            }
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.testTag("studio_write_music_row")
+                        ) {
+                            items(ReelBgmTrack.entries, key = { it.id }) { track ->
+                                val isSelected = selectedMusicTrack == track
+                                val isTrackPlaying = isSelected && isMusicPlaying && track != ReelBgmTrack.OFF
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .widthIn(min = 124.dp, max = 165.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onSelectMusicTrack(track) }
+                                        .testTag("studio_write_bgm_${track.id}")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text(
+                                                text = track.emoji,
+                                                style = MaterialTheme.typography.bodyMedium
+                                            )
+                                            Text(
+                                                text = track.labelHi,
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                                ),
+                                                color = if (isSelected) {
+                                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (isTrackPlaying) "▶ बज रहा है…" else track.subtitleHi,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                            color = if (isTrackPlaying) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -932,6 +1227,222 @@ private fun StudioWriteStepContent(
                                 .padding(top = 12.dp)
                                 .testTag("studio_author_name_input")
                         )
+                    }
+                }
+            }
+
+            // Quick Background Pictures Picker right in Write Step (Gallery + Curated Scenic Artworks)
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth()
+                    .padding(top = 14.dp)
+                    .testTag("studio_write_pictures_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "🖼️ शायरी के लिए बैकग्राउंड फ़ोटो",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = when (selectedWallpaper) {
+                                    is StudioWallpaper.GalleryPhoto -> "गैलरी से फ़ोटो चुनी गई ✓"
+                                    is StudioWallpaper.DrawableArt -> "चुनी गई फ़ोटो: ${selectedWallpaper.labelHi}"
+                                    is StudioWallpaper.SolidOrGradient -> "फ़ोटो चुनें या सादा पेपर (${selectedWallpaper.labelHi}) रखें"
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (trimmedLength >= 4) {
+                            TextButton(
+                                onClick = onOpenFullPhotoGallery,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.testTag("studio_write_all_photos_button")
+                            ) {
+                                Text(
+                                    text = "सभी फ़ोटो →",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                )
+                            }
+                        }
+                    }
+
+                    val quickPictures = remember { StudioWallpapers.artBackdrops.take(14) }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.testTag("studio_write_pictures_row")
+                    ) {
+                        item(key = "gallery_photo_tile") {
+                            val isGallerySelected = selectedWallpaper is StudioWallpaper.GalleryPhoto
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (isGallerySelected) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = BorderStroke(
+                                    width = if (isGallerySelected) 2.dp else 1.dp,
+                                    color = if (isGallerySelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .width(74.dp)
+                                    .height(86.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(onClick = onPickGalleryPhoto)
+                                    .testTag("studio_write_pick_gallery_photo")
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    if (selectedWallpaper is StudioWallpaper.GalleryPhoto) {
+                                        AsyncImage(
+                                            model = selectedWallpaper.uri,
+                                            contentDescription = "गैलरी फ़ोटो",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .background(
+                                                    Brush.verticalGradient(
+                                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.68f))
+                                                    )
+                                                )
+                                        )
+                                        Text(
+                                            text = "गैलरी ✓",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 5.dp)
+                                        )
+                                    } else {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AddPhotoAlternate,
+                                                contentDescription = "गैलरी से फ़ोटो चुनें",
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = "गैलरी फ़ोटो",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold
+                                                ),
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        items(quickPictures, key = { it.id }) { art ->
+                            val isSelected = selectedWallpaper is StudioWallpaper.DrawableArt &&
+                                selectedWallpaper.id == art.id
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    width = if (isSelected) 2.2.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .width(74.dp)
+                                    .height(86.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onSelectWallpaper(art) }
+                                    .testTag("studio_write_pic_${art.id}")
+                            ) {
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    OptimizedDrawableImage(
+                                        resId = art.resId,
+                                        contentDescription = art.labelHi,
+                                        widthPx = 220,
+                                        heightPx = 260,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
+                                                )
+                                            )
+                                    )
+                                    if (isSelected) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(4.dp)
+                                                .size(18.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = art.labelHi,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(horizontal = 4.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1269,12 +1780,16 @@ private fun StudioDesignStepContent(
     tag: String,
     design: ShayariDesignState,
     activeTab: DesignTab,
+    selectedMusicTrack: ReelBgmTrack,
+    isMusicPlaying: Boolean,
     canSavePost: Boolean,
     isSaving: Boolean,
     isSharingImage: Boolean,
     onTabSelected: (DesignTab) -> Unit,
     onSelectWallpaper: (StudioWallpaper) -> Unit,
     onPickGalleryPhoto: () -> Unit,
+    onSelectMusicTrack: (ReelBgmTrack) -> Unit,
+    onToggleMusicPlayback: () -> Unit,
     onCycleDimness: () -> Unit,
     onDesignUpdated: (ShayariDesignState) -> Unit,
     onSavePost: () -> Unit,
@@ -1302,12 +1817,13 @@ private fun StudioDesignStepContent(
             )
         }
 
-        // 2. YourQuote-style CARD TEMPLATES | WALLPAPER | TEXT TabRow
+        // 2. YourQuote-style CARD TEMPLATES | WALLPAPER | MUSIC | TEXT TabRow
         TabRow(
             selectedTabIndex = when (activeTab) {
                 DesignTab.TEMPLATES -> 0
                 DesignTab.WALLPAPER -> 1
-                DesignTab.TEXT -> 2
+                DesignTab.MUSIC -> 2
+                DesignTab.TEXT -> 3
             },
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.primary
@@ -1318,8 +1834,8 @@ private fun StudioDesignStepContent(
                 modifier = Modifier.testTag("studio_tab_templates"),
                 text = {
                     Text(
-                        text = "कार्ड स्टाइल",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        text = "स्टाइल",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1332,7 +1848,24 @@ private fun StudioDesignStepContent(
                 text = {
                     Text(
                         text = stringResource(R.string.studio_tab_wallpaper),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+            Tab(
+                selected = activeTab == DesignTab.MUSIC,
+                onClick = { onTabSelected(DesignTab.MUSIC) },
+                modifier = Modifier.testTag("studio_tab_music"),
+                text = {
+                    Text(
+                        text = if (isMusicPlaying && selectedMusicTrack != ReelBgmTrack.OFF) {
+                            "🎵 म्यूज़िक"
+                        } else {
+                            "म्यूज़िक"
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1345,7 +1878,7 @@ private fun StudioDesignStepContent(
                 text = {
                     Text(
                         text = stringResource(R.string.studio_tab_text),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1353,7 +1886,7 @@ private fun StudioDesignStepContent(
             )
         }
 
-        // 3. Controls area (Templates OR Wallpaper grid OR Text controls)
+        // 3. Controls area (Templates OR Wallpaper grid OR Background Music OR Text controls)
         Box(
             modifier = Modifier
                 .weight(0.54f)
@@ -1384,6 +1917,15 @@ private fun StudioDesignStepContent(
                         onSelectWallpaper = onSelectWallpaper,
                         onPickGalleryPhoto = onPickGalleryPhoto,
                         onCycleDimness = onCycleDimness
+                    )
+                }
+
+                DesignTab.MUSIC -> {
+                    StudioBackgroundMusicPanel(
+                        selectedTrack = selectedMusicTrack,
+                        isPlaying = isMusicPlaying,
+                        onSelectTrack = onSelectMusicTrack,
+                        onTogglePlayback = onToggleMusicPlayback
                     )
                 }
 

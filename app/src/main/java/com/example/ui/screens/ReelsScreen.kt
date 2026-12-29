@@ -210,6 +210,10 @@ private data class ReelBackdropPreset(
 )
 
 private val BUILT_IN_REEL_BACKDROPS = listOf(
+    ReelBackdropPreset("starry_desert", "तारों भरा रेगिस्तान", R.drawable.img_studio_starry_desert),
+    ReelBackdropPreset("misty_mountains", "सुबह की वादियाँ", R.drawable.img_studio_misty_mountains),
+    ReelBackdropPreset("vintage_letter", "पुराना ख़त", R.drawable.img_studio_vintage_letter),
+    ReelBackdropPreset("neon_rain", "बारिश की रात", R.drawable.img_studio_neon_rain),
     ReelBackdropPreset("moonlit_boat", "चाँदनी रात", R.drawable.img_pic_moonlit_boat),
     ReelBackdropPreset("rainy_window", "बारिश खिड़की", R.drawable.img_pic_rainy_window),
     ReelBackdropPreset("red_roses", "गुलाब रात", R.drawable.img_pic_red_roses_night),
@@ -218,10 +222,20 @@ private val BUILT_IN_REEL_BACKDROPS = listOf(
     ReelBackdropPreset("candle_lake", "दीया झील", R.drawable.img_bg_candle_lake),
     ReelBackdropPreset("romantic", "मोहब्बत", R.drawable.img_bg_romantic),
     ReelBackdropPreset("prakriti_rain", "बरसात", R.drawable.img_bg_prakriti_rain),
-    ReelBackdropPreset("bewafai", "तन्हाई", R.drawable.img_bg_bewafai),
+    ReelBackdropPreset("bewafai", "बेवफ़ाई", R.drawable.img_bg_bewafai),
+    ReelBackdropPreset("aansu", "आँसू", R.drawable.img_bg_aansu),
+    ReelBackdropPreset("sharabi", "मैख़ाना", R.drawable.img_bg_sharabi),
     ReelBackdropPreset("zindagi", "ज़िंदगी", R.drawable.img_bg_zindagi),
     ReelBackdropPreset("dosti", "दोस्ती", R.drawable.img_bg_dosti),
-    ReelBackdropPreset("motivation", "हौसला", R.drawable.img_bg_motivation)
+    ReelBackdropPreset("motivation", "हौसला", R.drawable.img_bg_motivation),
+    ReelBackdropPreset("attitude", "अंदाज़", R.drawable.img_bg_attitude),
+    ReelBackdropPreset("musafir", "मुसाफ़िर", R.drawable.img_bg_musafir),
+    ReelBackdropPreset("khuda", "इबादत", R.drawable.img_bg_khuda),
+    ReelBackdropPreset("secret_love", "ख़ामोश इश्क़", R.drawable.img_bg_secret_love),
+    ReelBackdropPreset("waqt", "वक़्त", R.drawable.img_bg_waqt),
+    ReelBackdropPreset("festive", "जश्न", R.drawable.img_bg_festive),
+    ReelBackdropPreset("genz", "मॉडर्न वाइब", R.drawable.img_bg_genz),
+    ReelBackdropPreset("tareef", "हुस्न व तारीफ़", R.drawable.img_bg_tareef)
 )
 
 private fun resolvePresetBackdropRes(name: String?): Int? {
@@ -632,14 +646,33 @@ fun ReelsScreen(
             ?: ReelBgmTrack.SUFI_BANSURI_MEHFIL
     }
 
+    val currentHasExplicitCustomBgm = remember(currentEntry?.stableKey, currentSelectedBgmOverride) {
+        val overrideTrack = currentSelectedBgmOverride
+        if (overrideTrack != null) {
+            overrideTrack != ReelBgmTrack.OFF
+        } else {
+            val savedBgmId = (currentEntry as? ReelEntry.CustomReel)?.reel?.bgmTrackId
+            !savedBgmId.isNullOrBlank() && savedBgmId != ReelBgmTrack.OFF.id
+        }
+    }
+
     // 1. Instant Zero-Noise Multi-Genre Background Music sync + Next-Reel BGM Pre-warm
-    LaunchedEffect(isAudioEnabled, isCurrentReelPaused, showCreateSheet, effectiveBgmTrack, currentHasVideoAudio, currentEntry?.stableKey, pagerState.currentPage) {
+    LaunchedEffect(
+        isAudioEnabled,
+        isCurrentReelPaused,
+        showCreateSheet,
+        effectiveBgmTrack,
+        currentHasVideoAudio,
+        currentHasExplicitCustomBgm,
+        currentEntry?.stableKey,
+        pagerState.currentPage
+    ) {
         bgmPlayer.setTrack(effectiveBgmTrack)
         val shouldPlayBgm = isAudioEnabled &&
             !isCurrentReelPaused &&
             !showCreateSheet &&
             currentEntry != null &&
-            !currentHasVideoAudio &&
+            (!currentHasVideoAudio || currentHasExplicitCustomBgm) &&
             effectiveBgmTrack != ReelBgmTrack.OFF
         bgmPlayer.setPlaying(shouldPlayBgm)
 
@@ -650,7 +683,10 @@ fun ReelsScreen(
             if (nextEntry != null) {
                 val nextHasVideo = nextEntry is ReelEntry.CustomReel &&
                     (nextEntry.reel.videoUri != null || nextEntry.reel.mediaType == "video")
-                if (!nextHasVideo) {
+                val nextHasExplicitBgm = nextEntry is ReelEntry.CustomReel &&
+                    !nextEntry.reel.bgmTrackId.isNullOrBlank() &&
+                    nextEntry.reel.bgmTrackId != ReelBgmTrack.OFF.id
+                if (!nextHasVideo || nextHasExplicitBgm) {
                     val nextBgm = resolveBgmFor(nextEntry, nextIdx)
                     if (nextBgm != ReelBgmTrack.OFF && nextBgm != effectiveBgmTrack) {
                         bgmPlayer.prewarmTrack(nextBgm)
@@ -1151,6 +1187,11 @@ fun ReelsScreen(
                 val followTargetName = entrySingerName ?: entry.poet
                 val isFollowed = followTargetName in followedPoets
 
+                val entryHasExplicitBgm = perReelBgmOverrides[entry.stableKey]?.let { it != ReelBgmTrack.OFF }
+                    ?: (entry is ReelEntry.CustomReel &&
+                        !entry.reel.bgmTrackId.isNullOrBlank() &&
+                        entry.reel.bgmTrackId != ReelBgmTrack.OFF.id)
+
                 ReelPageCard(
                     entry = entry,
                     isActive = isCurrentPage,
@@ -1168,6 +1209,7 @@ fun ReelsScreen(
                     isFollowed = isFollowed,
                     commentCount = commentCount,
                     isAudioEnabled = isAudioEnabled,
+                    muteOriginalVideoAudio = entryHasExplicitBgm,
                     voiceState = if (isCurrentPage) voicePlaybackState else ShayarVoicePlaybackState.Idle,
                     activePersona = effectivePersona,
                     activeBgmTrack = effectiveBgmTrack,
@@ -1505,6 +1547,7 @@ private fun ReelPageCard(
     isFollowed: Boolean,
     commentCount: Int,
     isAudioEnabled: Boolean,
+    muteOriginalVideoAudio: Boolean = false,
     voiceState: ShayarVoicePlaybackState,
     activePersona: ShayarVoicePersona,
     activeBgmTrack: ReelBgmTrack,
@@ -1701,7 +1744,7 @@ private fun ReelPageCard(
             LoopingTextureVideoBackground(
                 uriString = videoUri,
                 isActive = isActive && !isPaused,
-                isMuted = !isAudioEnabled,
+                isMuted = !isAudioEnabled || muteOriginalVideoAudio,
                 onProgressUpdate = { progress -> reelProgress = progress },
                 onPlaybackError = { videoPlaybackFailed = true },
                 modifier = Modifier.fillMaxSize()
@@ -2497,6 +2540,25 @@ private fun CreateReelBottomSheet(
     var userEditedSinger by remember { mutableStateOf(false) }
     var isDetectingSinger by remember { mutableStateOf(false) }
     var singerDetectTrigger by remember { mutableIntStateOf(0) }
+    var selectedBgmTrack by remember { mutableStateOf<ReelBgmTrack?>(null) }
+    var isBgmPreviewPlaying by remember { mutableStateOf(false) }
+    val previewBgmPlayer = remember(context) { ShayariBgmPlayer(context) }
+
+    LaunchedEffect(selectedBgmTrack, isBgmPreviewPlaying) {
+        val track = selectedBgmTrack
+        if (track != null && track != ReelBgmTrack.OFF && isBgmPreviewPlaying) {
+            previewBgmPlayer.setTrack(track)
+            previewBgmPlayer.setPlaying(true)
+        } else {
+            previewBgmPlayer.setPlaying(false)
+        }
+    }
+
+    DisposableEffect(previewBgmPlayer) {
+        onDispose {
+            previewBgmPlayer.release()
+        }
+    }
 
     val parsedHashtags = remember(caption) { extractUserHashtags(caption) }
 
@@ -2843,7 +2905,7 @@ private fun CreateReelBottomSheet(
                 }
             } else {
                 Text(
-                    text = "बैकग्राउंड चुनें (या ऊपर से वीडियो/फ़ोटो लें)",
+                    text = "🖼️ बैकग्राउंड फ़ोटो चुनें (${BUILT_IN_REEL_BACKDROPS.size} तस्वीरें या ऊपर से गैलरी फ़ोटो लें)",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -2917,6 +2979,197 @@ private fun CreateReelBottomSheet(
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .padding(horizontal = 4.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Background Music Picker with Live Audio Preview (available for Video, Photo & Text Reels!)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("create_reel_music_section")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "🎵 बैकग्राउंड म्यूज़िक चुनें (${ReelBgmTrack.entries.size - 1} धुनें)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        Text(
+                            text = when {
+                                selectedBgmTrack == null && pickedVideoUri != null ->
+                                    "वीडियो की असली आवाज़ चलेगी • या नीचे से म्यूज़िक चुनें"
+                                selectedBgmTrack == null ->
+                                    "ऑटो म्यूज़िक • किसी भी धुन पर टैप करके सुनें"
+                                selectedBgmTrack == ReelBgmTrack.OFF ->
+                                    "म्यूज़िक बंद रहेगा"
+                                else ->
+                                    "${selectedBgmTrack!!.emoji} ${selectedBgmTrack!!.labelHi} • ${if (isBgmPreviewPlaying) "प्रीव्यू बज रहा है" else "सुनने के लिए टैप करें"}"
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (selectedBgmTrack != null && selectedBgmTrack != ReelBgmTrack.OFF) {
+                        TextButton(
+                            onClick = { isBgmPreviewPlaying = !isBgmPreviewPlaying },
+                            enabled = !isPublishing,
+                            modifier = Modifier.testTag("create_reel_music_preview_toggle")
+                        ) {
+                            Icon(
+                                imageVector = if (isBgmPreviewPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isBgmPreviewPlaying) "रोकें" else "सुनें",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.testTag("create_reel_music_row")
+                ) {
+                    item(key = "auto_or_original_audio") {
+                        val isAutoSelected = selectedBgmTrack == null
+                        Surface(
+                            onClick = {
+                                if (!isPublishing) {
+                                    selectedBgmTrack = null
+                                    isBgmPreviewPlaying = false
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isAutoSelected) {
+                                Color(0xFFFF4D6D).copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                width = if (isAutoSelected) 2.dp else 1.dp,
+                                color = if (isAutoSelected) Color(0xFFFF4D6D) else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .width(132.dp)
+                                .testTag("create_reel_bgm_auto")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = if (pickedVideoUri != null) "🎬" else "✨",
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        text = if (pickedVideoUri != null) "असली साउंड" else "ऑटो म्यूज़िक",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    text = if (pickedVideoUri != null) "वीडियो की आवाज़" else "मूड के अनुसार",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    items(ReelBgmTrack.entries, key = { it.id }) { track ->
+                        val isSelected = selectedBgmTrack == track
+                        val isPlayingThis = isSelected && isBgmPreviewPlaying && track != ReelBgmTrack.OFF
+                        Surface(
+                            onClick = {
+                                if (!isPublishing) {
+                                    if (track == ReelBgmTrack.OFF) {
+                                        selectedBgmTrack = ReelBgmTrack.OFF
+                                        isBgmPreviewPlaying = false
+                                    } else if (selectedBgmTrack == track) {
+                                        isBgmPreviewPlaying = !isBgmPreviewPlaying
+                                    } else {
+                                        selectedBgmTrack = track
+                                        isBgmPreviewPlaying = true
+                                    }
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) {
+                                Color(0xFFFF4D6D).copy(alpha = 0.14f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHigh
+                            },
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) Color(0xFFFF4D6D) else MaterialTheme.colorScheme.outlineVariant
+                            ),
+                            modifier = Modifier
+                                .width(148.dp)
+                                .testTag("create_reel_bgm_${track.id}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = track.emoji,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    Text(
+                                        text = track.labelHi,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = if (isPlayingThis) Icons.Rounded.MusicNote else Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color(0xFFFF4D6D),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (isPlayingThis) "▶ बज रहा है…" else track.subtitleHi,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp),
+                                    color = if (isPlayingThis) {
+                                        Color(0xFFFF4D6D)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -3011,6 +3264,8 @@ private fun CreateReelBottomSheet(
             Button(
                 onClick = {
                     if (isPublishing) return@Button
+                    isBgmPreviewPlaying = false
+                    previewBgmPlayer.setPlaying(false)
                     isPublishing = true
                     scope.launch {
                         val savedVideoUri = pickedVideoUri?.let {
@@ -3058,7 +3313,7 @@ private fun CreateReelBottomSheet(
                                 null
                             },
                             voicePersonaId = null,
-                            bgmTrackId = null,
+                            bgmTrackId = selectedBgmTrack?.id,
                             mediaType = mediaType,
                             thumbnailBase64 = thumbBase64,
                             singerName = resolvedSinger,

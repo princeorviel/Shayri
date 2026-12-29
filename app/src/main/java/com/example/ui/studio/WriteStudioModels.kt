@@ -15,6 +15,7 @@ enum class StudioStep {
 enum class DesignTab {
     TEMPLATES,
     WALLPAPER,
+    MUSIC,
     TEXT
 }
 
@@ -201,6 +202,60 @@ object StudioWallpapers {
     )
 
     val artBackdrops: List<StudioWallpaper.DrawableArt> = listOf(
+        StudioWallpaper.DrawableArt(
+            id = "art_studio_starry_desert",
+            labelHi = "चाँदनी सहरा",
+            keywords = "desert moon stars night starry सहरा चाँद तारे रात",
+            resId = R.drawable.img_studio_starry_desert
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_studio_misty_mountains",
+            labelHi = "धुंधले पहाड़",
+            keywords = "mountain mist twilight pine calm पहाड़ धुंध सुकून",
+            resId = R.drawable.img_studio_misty_mountains
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_studio_vintage_letter",
+            labelHi = "पुरानी डायरी",
+            keywords = "diary vintage letter rose candle डायरी ख़त गुलाब शमा",
+            resId = R.drawable.img_studio_vintage_letter
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_studio_neon_rain",
+            labelHi = "बारिश की गली",
+            keywords = "rain street bokeh night city बारिश रात शहर",
+            resId = R.drawable.img_studio_neon_rain
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_pic_moonlit_boat",
+            labelHi = "चाँदनी झील",
+            keywords = "moon lake boat night peaceful चाँदनी झील नाव रात",
+            resId = R.drawable.img_pic_moonlit_boat
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_pic_rainy_window",
+            labelHi = "बारिश खिड़की",
+            keywords = "rain window drops sad mood बारिश खिड़की यादें",
+            resId = R.drawable.img_pic_rainy_window
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_pic_red_roses_night",
+            labelHi = "रात के गुलाब",
+            keywords = "rose red romantic love night गुलाब इश्क़ मोहब्बत",
+            resId = R.drawable.img_pic_red_roses_night
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_pic_sunset_silhouettes",
+            labelHi = "ढलती शाम",
+            keywords = "sunset evening love silhouette शाम मोहब्बत ढलती",
+            resId = R.drawable.img_pic_sunset_silhouettes
+        ),
+        StudioWallpaper.DrawableArt(
+            id = "art_pic_autumn_road",
+            labelHi = "पतझड़ राहें",
+            keywords = "autumn road trees journey alone पतझड़ सफ़र तन्हाई",
+            resId = R.drawable.img_pic_autumn_road
+        ),
         StudioWallpaper.DrawableArt(
             id = "art_romantic",
             labelHi = "मोहब्बत",

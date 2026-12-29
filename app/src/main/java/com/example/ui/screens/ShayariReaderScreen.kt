@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,8 +59,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,10 +93,17 @@ import com.example.data.model.ShayariEntity
 import com.example.data.model.ShayariFontStyle
 import com.example.ui.components.OptimizedDrawableImage
 import com.example.ui.components.ReaderAmbientMusicPill
+import com.example.ui.components.ReaderCategoryIconRail
+import com.example.ui.components.ReaderDiscoveryEngine
+import com.example.ui.components.ReaderDiscoveryMode
+import com.example.ui.components.ReaderDynamicDiscoveryDock
+import com.example.ui.components.ReaderDynamicTagStrip
+import com.example.ui.components.ReaderSideDiscoveryPane
 import com.example.ui.components.rememberPagerRevealProgress
 import com.example.ui.theme.LocalShayariReadingStyle
 import kotlin.math.absoluteValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -116,6 +126,9 @@ fun ShayariReaderScreen(
     onToggleAmbientMusic: () -> Unit = {},
     onOpenAmbientMusicConfig: () -> Unit = {},
     onCurrentCategoryChanged: (String) -> Unit = {},
+    allShayari: List<ShayariEntity> = emptyList(),
+    popularShayari: List<ShayariEntity> = emptyList(),
+    onOpenCategory: ((ShayariCategory) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
@@ -124,22 +137,139 @@ fun ShayariReaderScreen(
         return
     }
 
-    val initialIndex = remember(initialShayariId, shayariList.size) {
-        shayariList.indexOfFirst { it.id == initialShayariId }.coerceAtLeast(0)
+    val coroutineScope = rememberCoroutineScope()
+    var sessionShayariList by remember(shayariList) { mutableStateOf(shayariList) }
+    val initialIndex = remember(initialShayariId, sessionShayariList.size) {
+        sessionShayariList.indexOfFirst { it.id == initialShayariId }.coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(
         initialPage = initialIndex,
-        pageCount = { shayariList.size }
+        pageCount = { sessionShayariList.size }
     )
     val flingBehavior = PagerDefaults.flingBehavior(
         state = pagerState,
         pagerSnapDistance = PagerSnapDistance.atMost(1),
         snapPositionalThreshold = 0.22f
     )
-    val currentShayari = shayariList[pagerState.currentPage.coerceIn(0, shayariList.lastIndex)]
+    val currentShayari = sessionShayariList[pagerState.currentPage.coerceIn(0, sessionShayariList.lastIndex)]
+    val currentCategory = remember(currentShayari.categoryId) {
+        ShayariCategory.fromId(currentShayari.categoryId)
+    }
     LaunchedEffect(currentShayari.categoryId) {
         onCurrentCategoryChanged(currentShayari.categoryId)
     }
+
+    // Dynamic Discovery State (Related / Popular / Category & Tag filters / Shuffle)
+    val discoveryCatalog = remember(allShayari, sessionShayariList) {
+        if (allShayari.isNotEmpty()) allShayari else sessionShayariList
+    }
+    var discoveryMode by remember { mutableStateOf(ReaderDiscoveryMode.RELATED) }
+    var isDiscoveryExpanded by remember { mutableStateOf(true) }
+    var showRailLabels by remember { mutableStateOf(false) }
+    var filterCategoryId by remember { mutableStateOf<String?>(null) }
+    var filterTag by remember { mutableStateOf<String?>(null) }
+    var shuffleSeed by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
+    var shuffleTick by remember { mutableIntStateOf(0) }
+
+    // Reset tag/category sub-filter cleanly when user swipes to a brand-new shayari category
+    LaunchedEffect(currentShayari.id) {
+        if (filterTag != null) {
+            filterTag = null
+        }
+    }
+
+    // Gentle auto-rotation in dynamic mode so the surrounding recommendations feel alive
+    LaunchedEffect(currentShayari.id, discoveryMode, isDiscoveryExpanded, filterCategoryId, filterTag) {
+        if (!isDiscoveryExpanded) return@LaunchedEffect
+        while (true) {
+            delay(14_000L)
+            shuffleSeed += 17L
+            shuffleTick += 1
+        }
+    }
+
+    val relatedCategories = remember(currentShayari.categoryId) {
+        ReaderDiscoveryEngine.relatedCategoriesFor(currentShayari.categoryId)
+    }
+    val dynamicTags = remember(currentShayari.id, currentShayari.moodTag, currentShayari.categoryId) {
+        ReaderDiscoveryEngine.dynamicTagsFor(currentShayari)
+    }
+    val discoveryItems = remember(
+        currentShayari.id,
+        discoveryMode,
+        discoveryCatalog.size,
+        popularShayari.size,
+        filterCategoryId,
+        filterTag,
+        shuffleSeed
+    ) {
+        when (discoveryMode) {
+            ReaderDiscoveryMode.RELATED -> ReaderDiscoveryEngine.findRelated(
+                current = currentShayari,
+                catalog = discoveryCatalog,
+                filterCategoryId = filterCategoryId,
+                filterTag = filterTag,
+                shuffleSeed = shuffleSeed
+            )
+            ReaderDiscoveryMode.POPULAR -> ReaderDiscoveryEngine.findPopular(
+                current = currentShayari,
+                popularPool = popularShayari,
+                catalog = discoveryCatalog,
+                shuffleSeed = shuffleSeed
+            )
+        }
+    }
+    val activeFilterLabel = remember(filterCategoryId, filterTag) {
+        when {
+            filterTag != null -> "#$filterTag"
+            filterCategoryId != null -> ShayariCategory.fromId(filterCategoryId!!).titleHi
+            else -> null
+        }
+    }
+
+    val handleJumpToShayari: (ShayariEntity) -> Unit = { target ->
+        val existingIdx = sessionShayariList.indexOfFirst { it.id == target.id }
+        if (existingIdx >= 0) {
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(existingIdx)
+            }
+        } else {
+            val insertIdx = (pagerState.currentPage + 1).coerceAtMost(sessionShayariList.size)
+            val updated = sessionShayariList.toMutableList().apply {
+                add(insertIdx, target)
+            }
+            sessionShayariList = updated
+            coroutineScope.launch {
+                delay(32L)
+                pagerState.animateScrollToPage(insertIdx)
+            }
+        }
+    }
+    val handleCategoryFilterTap: (ShayariCategory) -> Unit = { cat ->
+        if (filterCategoryId == cat.id) {
+            filterCategoryId = null
+        } else {
+            filterCategoryId = cat.id
+            filterTag = null
+            discoveryMode = ReaderDiscoveryMode.RELATED
+            isDiscoveryExpanded = true
+        }
+        shuffleSeed += 7L
+        shuffleTick += 1
+    }
+    val handleTagFilterTap: (String) -> Unit = { tag ->
+        if (filterTag.equals(tag, ignoreCase = true)) {
+            filterTag = null
+        } else {
+            filterTag = tag
+            filterCategoryId = null
+            discoveryMode = ReaderDiscoveryMode.RELATED
+            isDiscoveryExpanded = true
+        }
+        shuffleSeed += 11L
+        shuffleTick += 1
+    }
+
     var actionMenuShayari by remember { mutableStateOf<ShayariEntity?>(null) }
     var doubleTapHeartTick by remember { mutableIntStateOf(0) }
     var showHeartBurst by remember { mutableStateOf(false) }
@@ -162,7 +292,7 @@ fun ShayariReaderScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(
@@ -171,17 +301,25 @@ fun ShayariReaderScreen(
                 )
             )
     ) {
-        // Full-bleed unobstructed Reels-style VerticalPager
-        VerticalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            flingBehavior = flingBehavior,
-            key = { index -> shayariList[index].id },
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("reader_pager")
-        ) { pageIndex ->
-            val pageShayari = shayariList[pageIndex]
+        val useSideDiscoveryPane = maxWidth >= 840.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxSize()
+            ) {
+                // Full-bleed unobstructed Reels-style VerticalPager
+                VerticalPager(
+                    state = pagerState,
+                    beyondViewportPageCount = 1,
+                    flingBehavior = flingBehavior,
+                    key = { index -> sessionShayariList[index].id },
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("reader_pager")
+                ) { pageIndex ->
+                    val pageShayari = sessionShayariList[pageIndex]
             val category = ShayariCategory.fromId(pageShayari.categoryId)
             val pageInteractionSource = remember { MutableInteractionSource() }
             val textScrollState = rememberScrollState()
@@ -278,7 +416,7 @@ fun ShayariReaderScreen(
                     )
                 }
 
-                // Centered poetry content — full vertical breathing room without bottom button obstruction
+                // Centered poetry content — balanced above the compact dynamic discovery dock
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
@@ -287,7 +425,18 @@ fun ShayariReaderScreen(
                         .widthIn(max = 640.dp)
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(start = 32.dp, end = 32.dp, top = 84.dp, bottom = 40.dp)
+                        .padding(
+                            start = if (useSideDiscoveryPane) 40.dp else 54.dp,
+                            end = if (useSideDiscoveryPane) 40.dp else 44.dp,
+                            top = 78.dp,
+                            bottom = if (useSideDiscoveryPane) {
+                                40.dp
+                            } else if (isDiscoveryExpanded) {
+                                168.dp
+                            } else {
+                                76.dp
+                            }
+                        )
                         .graphicsLayer {
                             val scaleFactor = 1f - (0.05f * pageOffset)
                             scaleX = scaleFactor
@@ -397,27 +546,100 @@ fun ShayariReaderScreen(
                                         .background(selectedCardStyle.accentColor.copy(alpha = 0.65f))
                                 )
                             }
+                            Spacer(modifier = Modifier.height(18.dp))
+
+                            if (!useSideDiscoveryPane) {
+                                val pageTags = remember(pageShayari.id, pageShayari.moodTag, pageShayari.categoryId) {
+                                    ReaderDiscoveryEngine.dynamicTagsFor(pageShayari)
+                                }
+                                ReaderDynamicTagStrip(
+                                    currentCategory = category,
+                                    tags = pageTags,
+                                    selectedFilterTag = filterTag,
+                                    accentColor = selectedCardStyle.accentColor,
+                                    textColor = selectedCardStyle.textColor,
+                                    onTagClick = handleTagFilterTap,
+                                    onCategoryClick = handleCategoryFilterTap,
+                                    modifier = Modifier.graphicsLayer {
+                                        alpha = poetReveal * swipeVisibility
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
+        // Left-edge floating category icon rail on compact screens (mirrors right Reels indicator)
+        if (!useSideDiscoveryPane && relatedCategories.isNotEmpty()) {
+            ReaderCategoryIconRail(
+                relatedCategories = relatedCategories,
+                selectedCategoryId = filterCategoryId,
+                showLabels = showRailLabels,
+                accentColor = selectedCardStyle.accentColor,
+                textColor = selectedCardStyle.textColor,
+                onToggleLabels = { showRailLabels = !showRailLabels },
+                onCategorySelected = handleCategoryFilterTap,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 6.dp, bottom = if (isDiscoveryExpanded) 110.dp else 24.dp)
+            )
+        }
+
         // Subtle right-edge vertical Reels rail indicator (purely visual, no text or numbers)
-        if (shayariList.size > 1) {
+        if (sessionShayariList.size > 1) {
             ReelsVerticalIndicator(
                 currentIndex = pagerState.currentPage,
-                totalCount = shayariList.size,
+                totalCount = sessionShayariList.size,
                 accentColor = selectedCardStyle.accentColor,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 22.dp)
+                    .padding(end = 18.dp, bottom = if (!useSideDiscoveryPane && isDiscoveryExpanded) 110.dp else 0.dp)
                     .testTag("reader_reels_indicator")
             )
         }
 
+        // Dynamic bottom discovery dock on phones (Related / Popular / Tags / Shuffle / Collapse)
+        if (!useSideDiscoveryPane && (discoveryItems.isNotEmpty() || activeFilterLabel != null)) {
+            ReaderDynamicDiscoveryDock(
+                mode = discoveryMode,
+                isExpanded = isDiscoveryExpanded,
+                items = discoveryItems,
+                activeFilterLabel = activeFilterLabel,
+                accentColor = selectedCardStyle.accentColor,
+                textColor = selectedCardStyle.textColor,
+                selectedFontStyle = selectedFontStyle,
+                shuffleTick = shuffleTick,
+                onModeSelected = { nextMode ->
+                    discoveryMode = nextMode
+                    isDiscoveryExpanded = true
+                    shuffleSeed += 5L
+                    shuffleTick += 1
+                },
+                onToggleExpanded = { isDiscoveryExpanded = !isDiscoveryExpanded },
+                onShuffle = {
+                    shuffleSeed += 23L
+                    shuffleTick += 1
+                },
+                onClearFilter = {
+                    filterCategoryId = null
+                    filterTag = null
+                    shuffleSeed += 3L
+                    shuffleTick += 1
+                },
+                onItemClick = handleJumpToShayari,
+                onOpenCategory = onOpenCategory,
+                activeCategory = filterCategoryId?.let { ShayariCategory.fromId(it) } ?: currentCategory,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        }
+
         // Double-tap floating heart burst overlay
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = showHeartBurst,
             exit = fadeOut(animationSpec = tween(220)),
             modifier = Modifier.align(Alignment.Center)
@@ -535,6 +757,47 @@ fun ShayariReaderScreen(
                 }
             )
         }
+            } // end left reader Box
+
+            // Side-by-side dynamic discovery supporting pane on tablets / wide screens
+            if (useSideDiscoveryPane) {
+                ReaderSideDiscoveryPane(
+                    currentCategory = currentCategory,
+                    relatedCategories = relatedCategories,
+                    tags = dynamicTags,
+                    selectedCategoryId = filterCategoryId,
+                    selectedTag = filterTag,
+                    mode = discoveryMode,
+                    items = discoveryItems,
+                    cardStyle = selectedCardStyle,
+                    fontStyle = selectedFontStyle,
+                    shuffleTick = shuffleTick,
+                    onModeSelected = { nextMode ->
+                        discoveryMode = nextMode
+                        shuffleSeed += 5L
+                        shuffleTick += 1
+                    },
+                    onCategorySelected = handleCategoryFilterTap,
+                    onTagSelected = handleTagFilterTap,
+                    onShuffle = {
+                        shuffleSeed += 23L
+                        shuffleTick += 1
+                    },
+                    onClearFilter = {
+                        filterCategoryId = null
+                        filterTag = null
+                        shuffleSeed += 3L
+                        shuffleTick += 1
+                    },
+                    onItemClick = handleJumpToShayari,
+                    onOpenCategory = onOpenCategory,
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(top = 14.dp, bottom = 14.dp, end = 14.dp)
+                )
+            }
+        } // end Row
     }
 }
 

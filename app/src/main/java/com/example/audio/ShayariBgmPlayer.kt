@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val TAG = "ShayariBgmPlayer"
-private const val BGM_CACHE_DIR = "bgm_loops_v5"
+private const val BGM_CACHE_DIR = "bgm_loops_v6"
 private const val SAMPLE_RATE = 24_000
 private const val TWO_PI = 2.0 * PI
 
@@ -85,6 +85,42 @@ enum class ReelBgmTrack(
         subtitleHi = "पंच 808 बेस + हाई-हैट व डार्क रिफ़",
         emoji = "🔥"
     ),
+    GHAZAL_HARMONIUM_TABLA(
+        id = "ghazal_harmonium_tabla",
+        labelHi = "महफ़िल हारमोनियम ग़ज़ल",
+        subtitleHi = "ग़ज़ल हारमोनियम + मीठा दादरा तबला",
+        emoji = "🪗"
+    ),
+    BEWAFAI_SARANGI_ACHE(
+        id = "bewafai_sarangi_ache",
+        labelHi = "बेवफ़ाई सारंगी दर्द",
+        subtitleHi = "भीगी सारंगी और गहरी तन्हाई",
+        emoji = "🥀"
+    ),
+    KASHMIRI_SANTOOR_BREEZE(
+        id = "kashmiri_santoor_breeze",
+        labelHi = "कश्मीरी संतूर सुकून",
+        subtitleHi = "झरने सा मीठा संतूर व चाँदनी",
+        emoji = "🏔️"
+    ),
+    MAIKHANA_SHARABI_BLUES(
+        id = "maikhana_sharabi_blues",
+        labelHi = "मैख़ाना रात जैज़ ग़ज़ल",
+        subtitleHi = "स्मूद मिडनाइट जैज़ बेस व इलेक्ट्रिक पियानो",
+        emoji = "🍷"
+    ),
+    CAFE_RAIN_LOFI(
+        id = "cafe_rain_lofi",
+        labelHi = "बारिश व लो-फ़ाई पियानो",
+        subtitleHi = "खिड़की पर बारिश + सॉफ्ट लो-फ़ाई पियानो",
+        emoji = "☕"
+    ),
+    DESI_DHOLAK_CELEBRATION(
+        id = "desi_dholak_celebration",
+        labelHi = "उत्सव ढोलक व बाँसुरी",
+        subtitleHi = "ख़ुशी, दोस्ती और त्यौहार की रौनक़",
+        emoji = "🥁"
+    ),
     OFF(
         id = "off",
         labelHi = "म्यूज़िक बंद",
@@ -121,11 +157,20 @@ enum class ReelBgmTrack(
                     cat == ShayariCategory.AANSU ||
                     cat == ShayariCategory.TANHAI ||
                     cat == ShayariCategory.MAUT_JANAZA -> listOf(
+                    BEWAFAI_SARANGI_ACHE,
                     RAINY_NIGHT_SITAR,
                     TIKTOK_SAD_GUITAR,
+                    CAFE_RAIN_LOFI,
                     CINEMATIC_CELLO_DRAMA,
                     TIKTOK_VIRAL_PIANO,
-                    SUFI_BANSURI_MEHFIL
+                    GHAZAL_HARMONIUM_TABLA
+                )
+
+                cat == ShayariCategory.SHARABI -> listOf(
+                    MAIKHANA_SHARABI_BLUES,
+                    GHAZAL_HARMONIUM_TABLA,
+                    BEWAFAI_SARANGI_ACHE,
+                    CAFE_RAIN_LOFI
                 )
 
                 cat == ShayariCategory.MOHABBAT ||
@@ -133,10 +178,11 @@ enum class ReelBgmTrack(
                     cat == ShayariCategory.SECRET_LOVE ||
                     cat == ShayariCategory.TAREEF -> listOf(
                     TIKTOK_ROMANTIC_STRINGS,
+                    KASHMIRI_SANTOOR_BREEZE,
                     SUFI_BANSURI_MEHFIL,
+                    CAFE_RAIN_LOFI,
                     TIKTOK_LOFI_BEAT,
-                    TIKTOK_SAD_GUITAR,
-                    TIKTOK_VIRAL_PIANO
+                    TIKTOK_SAD_GUITAR
                 )
 
                 cat == ShayariCategory.ATTITUDE ||
@@ -144,36 +190,51 @@ enum class ReelBgmTrack(
                     cat == ShayariCategory.DESHPREM -> listOf(
                     TIKTOK_ATTITUDE_BEAT,
                     CINEMATIC_CELLO_DRAMA,
-                    TIKTOK_LOFI_BEAT,
-                    SUFI_BANSURI_MEHFIL
+                    MAIKHANA_SHARABI_BLUES,
+                    TIKTOK_LOFI_BEAT
                 )
 
                 cat == ShayariCategory.KHUDA_RAB ||
                     cat == ShayariCategory.ZINDAGI ||
                     cat == ShayariCategory.WAQT ||
-                    cat == ShayariCategory.MUSAFIR -> listOf(
+                    cat == ShayariCategory.MUSAFIR ||
+                    cat == ShayariCategory.PRAKRITI -> listOf(
+                    KASHMIRI_SANTOOR_BREEZE,
                     SUFI_BANSURI_MEHFIL,
+                    GHAZAL_HARMONIUM_TABLA,
                     RAINY_NIGHT_SITAR,
-                    CINEMATIC_CELLO_DRAMA,
-                    TIKTOK_SAD_GUITAR
+                    CAFE_RAIN_LOFI
                 )
 
-                cat.isJokeCategory || cat == ShayariCategory.GEN_Z || cat == ShayariCategory.NIBBA_NIBBI -> listOf(
+                cat == ShayariCategory.DOSTI ||
+                    cat == ShayariCategory.KHUSHI ||
+                    cat == ShayariCategory.NEW_YEAR ||
+                    cat == ShayariCategory.CHRISTMAS ||
+                    cat == ShayariCategory.PARIVAR ||
+                    cat.isJokeCategory ||
+                    cat == ShayariCategory.GEN_Z ||
+                    cat == ShayariCategory.NIBBA_NIBBI -> listOf(
+                    DESI_DHOLAK_CELEBRATION,
                     TIKTOK_LOFI_BEAT,
-                    TIKTOK_ROMANTIC_STRINGS,
-                    TIKTOK_ATTITUDE_BEAT,
-                    SUFI_BANSURI_MEHFIL
+                    KASHMIRI_SANTOOR_BREEZE,
+                    TIKTOK_ROMANTIC_STRINGS
                 )
 
                 else -> listOf(
                     SUFI_BANSURI_MEHFIL,
+                    GHAZAL_HARMONIUM_TABLA,
+                    BEWAFAI_SARANGI_ACHE,
+                    KASHMIRI_SANTOOR_BREEZE,
+                    CAFE_RAIN_LOFI,
+                    MAIKHANA_SHARABI_BLUES,
                     TIKTOK_SAD_GUITAR,
                     TIKTOK_ROMANTIC_STRINGS,
                     RAINY_NIGHT_SITAR,
                     TIKTOK_LOFI_BEAT,
                     CINEMATIC_CELLO_DRAMA,
                     TIKTOK_VIRAL_PIANO,
-                    TIKTOK_ATTITUDE_BEAT
+                    TIKTOK_ATTITUDE_BEAT,
+                    DESI_DHOLAK_CELEBRATION
                 )
             }
             val pick = abs(pageIndex) % pool.size
@@ -391,6 +452,12 @@ private object BgmLoopRenderer {
             ReelBgmTrack.TIKTOK_LOFI_BEAT -> 86.0
             ReelBgmTrack.CINEMATIC_CELLO_DRAMA -> 64.0
             ReelBgmTrack.TIKTOK_ATTITUDE_BEAT -> 98.0
+            ReelBgmTrack.GHAZAL_HARMONIUM_TABLA -> 76.0
+            ReelBgmTrack.BEWAFAI_SARANGI_ACHE -> 62.0
+            ReelBgmTrack.KASHMIRI_SANTOOR_BREEZE -> 80.0
+            ReelBgmTrack.MAIKHANA_SHARABI_BLUES -> 74.0
+            ReelBgmTrack.CAFE_RAIN_LOFI -> 70.0
+            ReelBgmTrack.DESI_DHOLAK_CELEBRATION -> 102.0
             ReelBgmTrack.OFF -> 72.0
         }
         val beatSec = 60.0 / bpm
@@ -401,7 +468,7 @@ private object BgmLoopRenderer {
         val bufL = FloatArray(loopSamples + tailSamples)
         val bufR = FloatArray(loopSamples + tailSamples)
 
-        // Pre-layer authentic ambient/drone beds for distinct Indian classical tracks
+        // Pre-layer authentic ambient/drone beds for distinct Indian classical & rain tracks
         when (track) {
             ReelBgmTrack.SUFI_BANSURI_MEHFIL -> {
                 addTanpuraDrone(bufL, bufR, loopSamples, rootFreq = 146.83, amp = 0.16f) // D3 Sa-Pa Tanpura
@@ -409,6 +476,18 @@ private object BgmLoopRenderer {
             ReelBgmTrack.RAINY_NIGHT_SITAR -> {
                 addSoftRainBed(bufL, bufR, loopSamples, amp = 0.14f)
                 addTanpuraDrone(bufL, bufR, loopSamples, rootFreq = 130.81, amp = 0.11f) // C3 Bhairavi drone
+            }
+            ReelBgmTrack.GHAZAL_HARMONIUM_TABLA -> {
+                addTanpuraDrone(bufL, bufR, loopSamples, rootFreq = 138.59, amp = 0.12f) // C#3 Ghazal drone
+            }
+            ReelBgmTrack.BEWAFAI_SARANGI_ACHE -> {
+                addTanpuraDrone(bufL, bufR, loopSamples, rootFreq = 123.47, amp = 0.14f) // B2 haunting drone
+            }
+            ReelBgmTrack.KASHMIRI_SANTOOR_BREEZE -> {
+                addTanpuraDrone(bufL, bufR, loopSamples, rootFreq = 164.81, amp = 0.10f) // E3 valley drone
+            }
+            ReelBgmTrack.CAFE_RAIN_LOFI -> {
+                addSoftRainBed(bufL, bufR, loopSamples, amp = 0.18f)
             }
             else -> Unit
         }
@@ -708,6 +787,223 @@ private object BgmLoopRenderer {
                     }
                 }
 
+                ReelBgmTrack.GHAZAL_HARMONIUM_TABLA -> {
+                    // Authentic Mehfil Ghazal Harmonium (C# Minor / Bhimpalasi mood) + Sweet Tabla Groove
+                    when (beat) {
+                        0 -> {
+                            addTablaBayan(bufL, bufR, startSample, startFreq = 128.0, endFreq = 82.0, amp = 0.30f)
+                            addTablaDayan(bufL, bufR, startSample, freq = 277.18, amp = 0.20f)
+                        }
+                        2 -> addTablaDayan(bufL, bufR, startSample, freq = 311.13, amp = 0.14f)
+                        4 -> {
+                            addTablaBayan(bufL, bufR, startSample, startFreq = 114.0, endFreq = 86.0, amp = 0.22f)
+                            addTablaDayan(bufL, bufR, startSample, freq = 277.18, amp = 0.18f)
+                        }
+                        6 -> addTablaDayan(bufL, bufR, startSample, freq = 329.63, amp = 0.15f)
+                    }
+                    // Warm sustaining harmonium drone chord
+                    if (beat == 0) {
+                        val baseNote = when (bar) {
+                            0 -> 277.18 // C#4
+                            1 -> 246.94 // B3
+                            2 -> 220.00 // A3
+                            else -> 207.65 // G#3
+                        }
+                        addHarmoniumReedNote(bufL, bufR, startSample, baseNote, durSec = beatSec * 3.7, amp = 0.16f, pan = -0.18f)
+                        addHarmoniumReedNote(bufL, bufR, startSample, baseNote * 1.5, durSec = beatSec * 3.7, amp = 0.11f, pan = 0.18f)
+                    }
+                    // Soulful ghazal harmonium lead phrase
+                    val lead: Pair<Double, Double>? = when {
+                        bar == 0 && beat == 0 -> 329.63 to beatSec * 1.4 // E4
+                        bar == 0 && beat == 3 -> 369.99 to beatSec * 1.2 // F#4
+                        bar == 0 && beat == 5 -> 415.30 to beatSec * 1.6 // G#4
+                        bar == 1 && beat == 0 -> 493.88 to beatSec * 1.8 // B4
+                        bar == 1 && beat == 4 -> 440.00 to beatSec * 1.6 // A4
+                        bar == 2 && beat == 0 -> 415.30 to beatSec * 1.5 // G#4
+                        bar == 2 && beat == 3 -> 369.99 to beatSec * 1.4 // F#4
+                        bar == 2 && beat == 6 -> 329.63 to beatSec * 1.1 // E4
+                        bar == 3 && beat == 0 -> 311.13 to beatSec * 1.8 // D#4
+                        bar == 3 && beat == 4 -> 277.18 to beatSec * 1.8 // C#4
+                        else -> null
+                    }
+                    if (lead != null) {
+                        addHarmoniumReedNote(bufL, bufR, startSample, lead.first, lead.second, amp = 0.24f, pan = 0.08f)
+                    }
+                }
+
+                ReelBgmTrack.BEWAFAI_SARANGI_ACHE -> {
+                    // Heartbreaking Bowed Sarangi in B Minor / Darbari mood + Slow Heartbeat Pulse
+                    if (beat == 0) {
+                        val padRoot = when (bar) {
+                            0 -> 123.47 // B2
+                            1 -> 110.00 // A2
+                            2 -> 98.00  // G2
+                            else -> 92.50 // F#2
+                        }
+                        addWarmPadNote(bufL, bufR, startSample, padRoot, durSec = beatSec * 4.1, amp = 0.22f, pan = -0.15f)
+                        addCleanSub808(bufL, bufR, startSample, startFreq = 86.0, endFreq = 48.0, durSec = 0.42, amp = 0.22f)
+                    }
+                    // Crying bowed Sarangi phrases with expressive slide & vibrato
+                    val sarangi: Pair<Double, Double>? = when {
+                        bar == 0 && beat == 0 -> 293.66 to beatSec * 2.1 // D4
+                        bar == 0 && beat == 4 -> 329.63 to beatSec * 1.8 // E4
+                        bar == 1 && beat == 0 -> 369.99 to beatSec * 2.2 // F#4
+                        bar == 1 && beat == 5 -> 329.63 to beatSec * 1.5 // E4
+                        bar == 2 && beat == 0 -> 293.66 to beatSec * 2.0 // D4
+                        bar == 2 && beat == 4 -> 246.94 to beatSec * 1.8 // B3
+                        bar == 3 && beat == 0 -> 277.18 to beatSec * 1.7 // C#4
+                        bar == 3 && beat == 4 -> 246.94 to beatSec * 2.0 // B3
+                        else -> null
+                    }
+                    if (sarangi != null) {
+                        addSarangiBowedNote(bufL, bufR, startSample, sarangi.first, sarangi.second, amp = 0.30f, pan = 0.05f)
+                    }
+                    if (beat == 2 || beat == 6) {
+                        val harpNote = if (bar % 2 == 0) 493.88 else 369.99
+                        addHarpPluckNote(bufL, bufR, startSample, harpNote, durSec = 1.9, amp = 0.11f, pan = 0.28f)
+                    }
+                }
+
+                ReelBgmTrack.KASHMIRI_SANTOOR_BREEZE -> {
+                    // Sparkling Kashmiri Santoor in serene Pahadi pentatonic (E F# G# B C# E)
+                    val scale = doubleArrayOf(329.63, 369.99, 415.30, 493.88, 554.37, 659.25, 739.99)
+                    val patternIdx = when (bar) {
+                        0 -> intArrayOf(0, 2, 3, 4, 5, 4, 3, 2)
+                        1 -> intArrayOf(1, 3, 4, 5, 6, 5, 4, 3)
+                        2 -> intArrayOf(2, 3, 5, 4, 3, 2, 1, 0)
+                        else -> intArrayOf(3, 4, 5, 3, 2, 1, 2, 0)
+                    }[beat]
+                    addSantoorHammerNote(
+                        bufL, bufR, startSample,
+                        freq = scale[patternIdx],
+                        durSec = 2.0,
+                        amp = if (beat % 2 == 0) 0.28f else 0.21f,
+                        pan = -0.26f + (beat / 7f) * 0.52f
+                    )
+                    // Gentle airy bansuri whisper over the santoor
+                    if (beat == 0 && (bar == 0 || bar == 2)) {
+                        val fluteNote = if (bar == 0) 493.88 else 415.30
+                        addBansuriNote(bufL, bufR, startSample, fluteNote, durSec = beatSec * 2.8, amp = 0.20f, pan = 0.14f)
+                    }
+                }
+
+                ReelBgmTrack.MAIKHANA_SHARABI_BLUES -> {
+                    // Late-Night Maikhana Smoky Jazz Blues (Am9 -> Dm9 -> E7b9 -> Am9) + Walking Bass
+                    val chord = when (bar) {
+                        0 -> doubleArrayOf(220.00, 261.63, 329.63, 392.00) // Am7
+                        1 -> doubleArrayOf(146.83, 174.61, 220.00, 261.63) // Dm7
+                        2 -> doubleArrayOf(164.81, 207.65, 246.94, 293.66) // E7
+                        else -> doubleArrayOf(220.00, 261.63, 329.63, 392.00) // Am7
+                    }
+                    if (beat == 0 || beat == 5) {
+                        for (k in chord.indices) {
+                            addRhodesNote(
+                                bufL, bufR, startSample,
+                                freq = chord[k],
+                                durSec = if (beat == 0) beatSec * 2.5 else beatSec * 1.4,
+                                amp = if (beat == 0) 0.16f else 0.12f,
+                                pan = -0.22f + k * 0.15f
+                            )
+                        }
+                    }
+                    // Warm midnight walking upright bass
+                    val walkFreq = when (beat) {
+                        0 -> chord[0] * 0.5
+                        2 -> chord[1] * 0.5
+                        4 -> chord[2] * 0.5
+                        6 -> chord[3] * 0.5
+                        else -> null
+                    }
+                    if (walkFreq != null) {
+                        addCleanSub808(bufL, bufR, startSample, walkFreq * 1.03, walkFreq, durSec = beatSec * 0.9, amp = 0.27f)
+                    }
+                    // Soft jazz brush swing ride & rim
+                    if (beat == 0 || beat == 2 || beat == 3 || beat == 4 || beat == 6 || beat == 7) {
+                        addSoftHiHat(bufL, bufR, startSample, amp = if (beat % 2 == 0) 0.08f else 0.05f, pan = 0.22f)
+                    }
+                    if (beat == 2 || beat == 6) {
+                        addCrispSnareClap(bufL, bufR, startSample, amp = 0.12f, bright = false)
+                    }
+                }
+
+                ReelBgmTrack.CAFE_RAIN_LOFI -> {
+                    // Cozy Window Rain + Warm Felt Piano + Gentle Lo-Fi Heartbeat (ideal while writing shayari!)
+                    val chord = when (bar) {
+                        0 -> doubleArrayOf(130.81, 196.00, 246.94, 329.63) // Cmaj7
+                        1 -> doubleArrayOf(110.00, 164.81, 196.00, 261.63) // Am7
+                        2 -> doubleArrayOf(174.61, 220.00, 261.63, 329.63) // Fmaj7
+                        else -> doubleArrayOf(146.83, 196.00, 246.94, 293.66) // G6
+                    }
+                    if (beat == 0) {
+                        for (k in chord.indices) {
+                            addFeltPianoNote(bufL, bufR, startSample, chord[k], durSec = 3.6, amp = 0.17f, pan = -0.20f + k * 0.13f)
+                        }
+                        addCleanSub808(bufL, bufR, startSample, startFreq = 98.0, endFreq = 52.0, durSec = 0.24, amp = 0.22f)
+                    }
+                    if (beat == 4) {
+                        addCrispSnareClap(bufL, bufR, startSample, amp = 0.11f, bright = false)
+                    }
+                    val melody: Double? = when {
+                        bar == 0 && beat == 2 -> 523.25
+                        bar == 0 && beat == 6 -> 493.88
+                        bar == 1 && beat == 2 -> 440.00
+                        bar == 1 && beat == 5 -> 392.00
+                        bar == 2 && beat == 2 -> 440.00
+                        bar == 2 && beat == 6 -> 523.25
+                        bar == 3 && beat == 2 -> 493.88
+                        bar == 3 && beat == 5 -> 392.00
+                        else -> null
+                    }
+                    if (melody != null) {
+                        addFeltPianoNote(bufL, bufR, startSample, melody, durSec = 2.6, amp = 0.22f, pan = 0.18f)
+                    }
+                }
+
+                ReelBgmTrack.DESI_DHOLAK_CELEBRATION -> {
+                    // Joyful Festive Dholak + Upbeat Folk Bansuri & Plucked Acoustic Guitar (Dosti / Khushi / Festive)
+                    when (beat) {
+                        0 -> {
+                            addTablaBayan(bufL, bufR, startSample, startFreq = 148.0, endFreq = 96.0, amp = 0.36f)
+                            addTablaDayan(bufL, bufR, startSample, freq = 329.63, amp = 0.24f)
+                        }
+                        1 -> addTablaDayan(bufL, bufR, startSample, freq = 392.00, amp = 0.14f)
+                        3 -> {
+                            addTablaBayan(bufL, bufR, startSample, startFreq = 136.0, endFreq = 92.0, amp = 0.28f)
+                            addTablaDayan(bufL, bufR, startSample, freq = 329.63, amp = 0.20f)
+                        }
+                        4 -> addCrispSnareClap(bufL, bufR, startSample, amp = 0.14f, bright = true)
+                        6 -> {
+                            addTablaBayan(bufL, bufR, startSample, startFreq = 142.0, endFreq = 95.0, amp = 0.30f)
+                            addTablaDayan(bufL, bufR, startSample, freq = 440.00, amp = 0.18f)
+                        }
+                    }
+                    val strumNote = when (bar) {
+                        0 -> 293.66 // D major
+                        1 -> 392.00 // G major
+                        2 -> 329.63 // E minor
+                        else -> 220.00 // A major
+                    }
+                    if (beat == 0 || beat == 4) {
+                        addCrispAcousticGuitarNote(bufL, bufR, startSample, strumNote, durSec = 1.4, amp = 0.20f, pan = -0.22f)
+                        addCrispAcousticGuitarNote(bufL, bufR, startSample, strumNote * 1.25, durSec = 1.3, amp = 0.16f, pan = 0.22f)
+                    }
+                    val folkLead: Pair<Double, Double>? = when {
+                        bar == 0 && beat == 0 -> 587.33 to beatSec * 1.1 // D5
+                        bar == 0 && beat == 3 -> 659.25 to beatSec * 0.9 // E5
+                        bar == 0 && beat == 5 -> 739.99 to beatSec * 1.2 // F#5
+                        bar == 1 && beat == 0 -> 783.99 to beatSec * 1.3 // G5
+                        bar == 1 && beat == 4 -> 659.25 to beatSec * 1.2 // E5
+                        bar == 2 && beat == 0 -> 739.99 to beatSec * 1.1 // F#5
+                        bar == 2 && beat == 4 -> 587.33 to beatSec * 1.3 // D5
+                        bar == 3 && beat == 0 -> 659.25 to beatSec * 1.1 // E5
+                        bar == 3 && beat == 4 -> 587.33 to beatSec * 1.3 // D5
+                        else -> null
+                    }
+                    if (folkLead != null) {
+                        addBansuriNote(bufL, bufR, startSample, folkLead.first, folkLead.second, amp = 0.26f, pan = 0.08f)
+                    }
+                }
+
                 ReelBgmTrack.OFF -> Unit
             }
         }
@@ -726,12 +1022,17 @@ private object BgmLoopRenderer {
         }
 
         val wetAmount = when (track) {
-            ReelBgmTrack.TIKTOK_VIRAL_PIANO -> 0.36f
-            ReelBgmTrack.CINEMATIC_CELLO_DRAMA -> 0.34f
-            ReelBgmTrack.TIKTOK_ROMANTIC_STRINGS -> 0.30f
+            ReelBgmTrack.TIKTOK_VIRAL_PIANO,
+            ReelBgmTrack.BEWAFAI_SARANGI_ACHE -> 0.36f
+            ReelBgmTrack.CINEMATIC_CELLO_DRAMA,
+            ReelBgmTrack.KASHMIRI_SANTOOR_BREEZE -> 0.33f
+            ReelBgmTrack.TIKTOK_ROMANTIC_STRINGS,
+            ReelBgmTrack.CAFE_RAIN_LOFI -> 0.30f
             ReelBgmTrack.RAINY_NIGHT_SITAR,
-            ReelBgmTrack.SUFI_BANSURI_MEHFIL -> 0.28f
-            ReelBgmTrack.TIKTOK_ATTITUDE_BEAT -> 0.14f
+            ReelBgmTrack.SUFI_BANSURI_MEHFIL,
+            ReelBgmTrack.GHAZAL_HARMONIUM_TABLA -> 0.26f
+            ReelBgmTrack.TIKTOK_ATTITUDE_BEAT,
+            ReelBgmTrack.DESI_DHOLAK_CELEBRATION -> 0.14f
             else -> 0.22f
         }
         applyCleanStereoHallReverb(loopL, loopR, wet = wetAmount)
@@ -740,10 +1041,15 @@ private object BgmLoopRenderer {
         val lpAlpha = when (track) {
             ReelBgmTrack.TIKTOK_SAD_GUITAR,
             ReelBgmTrack.RAINY_NIGHT_SITAR,
-            ReelBgmTrack.TIKTOK_ATTITUDE_BEAT -> 0.72f
+            ReelBgmTrack.KASHMIRI_SANTOOR_BREEZE,
+            ReelBgmTrack.TIKTOK_ATTITUDE_BEAT,
+            ReelBgmTrack.DESI_DHOLAK_CELEBRATION -> 0.72f
             ReelBgmTrack.TIKTOK_ROMANTIC_STRINGS,
-            ReelBgmTrack.SUFI_BANSURI_MEHFIL -> 0.62f
-            ReelBgmTrack.CINEMATIC_CELLO_DRAMA -> 0.56f
+            ReelBgmTrack.SUFI_BANSURI_MEHFIL,
+            ReelBgmTrack.GHAZAL_HARMONIUM_TABLA,
+            ReelBgmTrack.BEWAFAI_SARANGI_ACHE -> 0.62f
+            ReelBgmTrack.CINEMATIC_CELLO_DRAMA,
+            ReelBgmTrack.MAIKHANA_SHARABI_BLUES -> 0.56f
             else -> 0.48f
         }
         applyGentleLowPass(loopL, alpha = lpAlpha)
@@ -1197,6 +1503,108 @@ private object BgmLoopRenderer {
             val s = ((sin(phase) * 0.86 + sin(phase * 2.0) * 0.14) * attack * decay * tailFade * amp).toFloat()
             bufL[i] += s
             bufR[i] += s
+        }
+    }
+
+    private fun addHarmoniumReedNote(
+        bufL: FloatArray,
+        bufR: FloatArray,
+        start: Int,
+        freq: Double,
+        durSec: Double,
+        amp: Float,
+        pan: Float
+    ) {
+        val len = (durSec * SAMPLE_RATE).toInt()
+        val end = (start + len).coerceAtMost(bufL.size)
+        val gL = amp * (0.5f - pan * 0.4f)
+        val gR = amp * (0.5f + pan * 0.4f)
+        val w1 = TWO_PI * freq / SAMPLE_RATE
+        val w2 = TWO_PI * (freq * 1.0032) / SAMPLE_RATE // Dual detuned Indian harmonium reeds
+        for (i in start until end) {
+            val n = i - start
+            val t = n.toDouble() / SAMPLE_RATE
+            val attack = 1.0 - exp(-t * 32.0)
+            val tailFade = if (n > len - 2400) ((len - n).toDouble() / 2400.0).coerceIn(0.0, 1.0) else 1.0
+            val p1 = w1 * n
+            val p2 = w2 * n
+            val reed = (
+                sin(p1) * 0.45 +
+                    sin(p2) * 0.30 +
+                    sin(2.0 * p1) * 0.14 +
+                    sin(3.0 * p1) * 0.08 +
+                    sin(5.0 * p1) * 0.03
+                )
+            val s = (reed * attack * tailFade).toFloat()
+            bufL[i] += s * gL
+            bufR[i] += s * gR
+        }
+    }
+
+    private fun addSarangiBowedNote(
+        bufL: FloatArray,
+        bufR: FloatArray,
+        start: Int,
+        freq: Double,
+        durSec: Double,
+        amp: Float,
+        pan: Float
+    ) {
+        val len = (durSec * SAMPLE_RATE).toInt()
+        val end = (start + len).coerceAtMost(bufL.size)
+        val gL = amp * (0.5f - pan * 0.4f)
+        val gR = amp * (0.5f + pan * 0.4f)
+        var phase = 0.0
+        for (i in start until end) {
+            val n = i - start
+            val frac = n.toDouble() / len.coerceAtLeast(1).toDouble()
+            val env = sin(PI * frac).let { it * it }
+            val t = n.toDouble() / SAMPLE_RATE
+            // Expressive Indian meend scoop up into pitch + tearful slow vibrato
+            val meend = 1.0 - 0.028 * exp(-t * 5.2)
+            val vib = 1.0 + 0.0085 * sin(TWO_PI * 4.6 * t) * env
+            phase = (phase + TWO_PI * freq * meend * vib / SAMPLE_RATE) % TWO_PI
+            val wave = sin(phase) * 0.46 +
+                sin(phase * 2.0) * 0.27 +
+                sin(phase * 3.0) * 0.17 +
+                sin(phase * 4.0) * 0.07 +
+                sin(phase * 5.0) * 0.03
+            val s = (wave * env).toFloat()
+            bufL[i] += s * gL
+            bufR[i] += s * gR
+        }
+    }
+
+    private fun addSantoorHammerNote(
+        bufL: FloatArray,
+        bufR: FloatArray,
+        start: Int,
+        freq: Double,
+        durSec: Double,
+        amp: Float,
+        pan: Float
+    ) {
+        val len = (durSec * SAMPLE_RATE).toInt()
+        val end = (start + len).coerceAtMost(bufL.size)
+        val gL = amp * (0.5f - pan * 0.4f)
+        val gR = amp * (0.5f + pan * 0.4f)
+        val w1 = TWO_PI * freq / SAMPLE_RATE
+        val w2 = TWO_PI * (freq * 1.0022) / SAMPLE_RATE // Shimmering paired Santoor strings
+        for (i in start until end) {
+            val n = i - start
+            val t = n.toDouble() / SAMPLE_RATE
+            val attack = 1.0 - exp(-t * 360.0)
+            val decay = exp(-t * 1.75)
+            val tailFade = if (n > len - 1600) ((len - n).toDouble() / 1600.0).coerceIn(0.0, 1.0) else 1.0
+            val p1 = w1 * n
+            val p2 = w2 * n
+            val wave = sin(p1) * 0.52 +
+                sin(p2) * 0.24 +
+                sin(2.0 * p1) * 0.16 * exp(-t * 1.5) +
+                sin(3.0 * p1) * 0.08 * exp(-t * 2.6)
+            val s = (wave * attack * decay * tailFade).toFloat()
+            bufL[i] += s * gL
+            bufR[i] += s * gR
         }
     }
 
